@@ -22,6 +22,8 @@ type StockService interface {
 	Create(stock DashboardStock) (string, error)
 	Update(stock DashboardStock) (string, error)
 	Delete(name string) (string, error)
+	PreviewImport(pdf []byte) (ImportPreview, error)
+	ApplyImport(req ImportApplyRequest) (ImportResult, error)
 }
 
 type JKSEQuote struct {
@@ -423,6 +425,8 @@ type DashboardStock struct {
 	BuyPrice     *int64    `json:"buy_price,omitempty"`
 	Lot          *int64    `json:"lot,omitempty"`
 	BuyDate      *DateOnly `json:"buy_date,omitempty"`
+	// ConsiderSell is set by the quarterly import for owned stocks missing from the latest edition.
+	ConsiderSell bool `json:"consider_sell"`
 	// Signal is computed by the backend and ignored on create/update.
 	Signal StockSignal `json:"signal"`
 }
@@ -436,6 +440,7 @@ func toDashboardStock(st repository.Stock) DashboardStock {
 		Status:       st.Status,
 		BuyPrice:     st.BuyPrice,
 		Lot:          st.Lot,
+		ConsiderSell: st.ConsiderSell,
 	}
 	if st.BuyDate != nil {
 		stock.BuyDate = &DateOnly{*st.BuyDate}

@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import { Grid, IconButton, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Typography } from "@mui/material";
+import { Chip, Grid, IconButton, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Tooltip, Typography } from "@mui/material";
 import { Title } from "./Title.tsx";
 import { RowActions } from "./RowActions.tsx";
 import { PriceRangeBar } from "./PriceRangeBar.tsx";
@@ -158,6 +158,11 @@ export const Stock = (props: StockProps) => {
                 <TableCell>
                   <Typography variant="body2" sx={{ fontSize: 'inherit', fontWeight: 600 }}>{row.name}</Typography>
                   <StatusChip signal={row.signal} />
+                  {row.consider_sell && (
+                    <Tooltip title="Not in the latest EIP edition">
+                      <Chip size="small" color="warning" variant="outlined" label="Consider to sell" sx={{ mt: 0.5, height: 20, fontSize: '0.7rem' }} />
+                    </Tooltip>
+                  )}
                 </TableCell>
                 <TableCell><PriceRangeBar best={row.best_price} fair={row.fair_price} current={row.current_price} /></TableCell>
                 {showOwnedColumns ? renderPosition(row) : <TableCell sx={{ whiteSpace: 'nowrap' }}>{renderDistance(row)}</TableCell>}

@@ -135,4 +135,10 @@ describe('Stock', () => {
     expect(screen.getByText('Rp •••••• (10.00%)')).toBeInTheDocument()
     expect(screen.queryByText(/20,000/)).not.toBeInTheDocument()
   })
+
+  it('shows the consider to sell chip only when flagged', () => {
+    const rows: WalletStock[] = [{ ...owned, name: 'FLAG', consider_sell: true }, { ...owned, name: 'PLAIN' }]
+    render(<Stock title="Portfolio" rows={rows} showOwnedColumns {...handlers()} />)
+    expect(screen.getAllByText('Consider to sell')).toHaveLength(1)
+  })
 })

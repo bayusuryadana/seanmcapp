@@ -5,8 +5,8 @@
   "start_url": "/wallet",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f5f7fa",
-  "theme_color": "#1565c0",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
   "icons": [
     {
       "src": "/app-icon-192.png",

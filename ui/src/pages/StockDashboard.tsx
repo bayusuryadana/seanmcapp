@@ -1,5 +1,6 @@
 import { Alert, Container, Box, Button, CircularProgress, Divider, Grid, IconButton, LinearProgress, Paper, Stack, Typography } from "@mui/material"
 import RefreshIcon from "@mui/icons-material/Refresh"
+import UploadFileIcon from "@mui/icons-material/UploadFile"
 import VisibilityIcon from "@mui/icons-material/Visibility"
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff"
 import { StockProgressPoint, StockSummary, WalletStock } from "../utils/model.ts"
@@ -12,6 +13,7 @@ import { WalletStockModal } from "../components/WalletStockModal.tsx"
 import { AppAlert } from "../components/AppAlert.tsx"
 import { useAlert } from "../hooks/useAlert.ts"
 import { useModal } from "../hooks/useModal.ts"
+import { StockImportModal } from "../components/StockImportModal.tsx"
 import { StatCard } from "../components/StatCard.tsx"
 import { PortfolioChart } from "../components/PortfolioChart.tsx"
 import { gapVsIndex, investedPercent, sinceBuyTotals } from "../utils/stock.ts"
@@ -29,6 +31,7 @@ export const StockDashboard = () => {
   const [progression, setProgression] = useState<StockProgressPoint[]>([])
   const [refreshing, setRefreshing] = useState(false)
   const [moneyVisible, setMoneyVisible] = useState(true)
+  const [importOpen, setImportOpen] = useState(false)
 
   const loadPeriod = (selectedPeriod: string) => {
     if (selectedPeriod === 'all') {
@@ -138,6 +141,9 @@ export const StockDashboard = () => {
             <IconButton aria-label={moneyVisible ? 'Hide money values' : 'Show money values'} onClick={() => setMoneyVisible((visible) => !visible)}>
               {moneyVisible ? <VisibilityOffIcon /> : <VisibilityIcon />}
             </IconButton>
+            <Button size="small" variant="outlined" aria-label="Import" startIcon={<UploadFileIcon />} onClick={() => setImportOpen(true)}>
+              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Import</Box>
+            </Button>
             <Button
               size="small"
               variant="contained"
@@ -231,6 +237,11 @@ export const StockDashboard = () => {
         </Stack>
       </Container>
 
+      <StockImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onSuccess={() => { getStocks(); loadPeriod(period) }}
+      />
       <WalletStockModal
         mode={modal?.mode ?? null}
         stock={modal?.item ?? null}

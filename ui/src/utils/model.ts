@@ -68,6 +68,8 @@ export type WalletStock = {
   lot?: number;
   buy_date?: string; // YYYY-MM-DD, first purchase date
   signal?: StockSignal;
+  // Owned stock that is missing from the latest EIP edition (set by the import).
+  consider_sell?: boolean;
 }
 
 export type DashboardPerformance = {
@@ -87,4 +89,30 @@ export type StockProgressPoint = {
   date: string;
   index: number;
   portfolio: number;
+}
+
+export type ImportAction = 'update' | 'update_fair' | 'insert' | 'consider_sell' | 'remove'
+
+export type ImportRow = {
+  name: string;
+  action: ImportAction;
+  owned: boolean;
+  rating?: string;
+  old_best: number;
+  new_best: number;
+  old_fair: number;
+  new_fair: number;
+  warning?: string;
+}
+
+export type ImportPreview = {
+  rows: ImportRow[];
+  skipped: number;
+}
+
+export type ImportResult = {
+  inserted: number;
+  updated: number;
+  removed: number;
+  flagged: number;
 }

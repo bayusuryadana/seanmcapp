@@ -17,9 +17,9 @@ func TestStockGetAll(t *testing.T) {
 	repo := &StockRepoImpl{DB: db}
 
 	buyDate := time.Date(2026, 3, 14, 0, 0, 0, 0, time.UTC)
-	rows := sqlmock.NewRows([]string{"name", "best_price", "current_price", "fair_price", "status", "buy_price", "lot", "buy_date"}).
-		AddRow("BBCA", 100, 150, 200, true, 90, 5, buyDate)
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT name, best_price, current_price, fair_price, status, buy_price, lot, buy_date FROM stocks")).WillReturnRows(rows)
+	rows := sqlmock.NewRows([]string{"name", "best_price", "current_price", "fair_price", "status", "buy_price", "lot", "buy_date", "consider_sell"}).
+		AddRow("BBCA", 100, 150, 200, true, 90, 5, buyDate, true)
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT name, best_price, current_price, fair_price, status, buy_price, lot, buy_date, consider_sell FROM stocks")).WillReturnRows(rows)
 
 	got, err := repo.GetAll()
 	require.NoError(t, err)
@@ -28,6 +28,7 @@ func TestStockGetAll(t *testing.T) {
 	assert.Equal(t, int64(150), *got[0].CurrentPrice)
 	require.NotNil(t, got[0].BuyDate)
 	assert.Equal(t, buyDate, *got[0].BuyDate)
+	assert.True(t, got[0].ConsiderSell)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -105,7 +106,7 @@ func TestStockGetAllError(t *testing.T) {
 	db, mock := newMockDB(t)
 	repo := &StockRepoImpl{DB: db}
 
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT name, best_price, current_price, fair_price, status, buy_price, lot, buy_date FROM stocks")).WillReturnError(errors.New("query failed"))
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT name, best_price, current_price, fair_price, status, buy_price, lot, buy_date, consider_sell FROM stocks")).WillReturnError(errors.New("query failed"))
 
 	_, err := repo.GetAll()
 	assert.Error(t, err)
@@ -119,4 +120,32 @@ func TestStockCreateError(t *testing.T) {
 
 	_, err := repo.Create(Stock{Name: "BBCA", BestPrice: 100, FairPrice: 200, Status: true})
 	assert.Error(t, err)
+}
+
+func TestStockSetConsiderSell(t *testing.T) {
+	t.Run("nothing to do", func(t *testing.T) {
+		db, mock := newMockDB(t)
+		repo := &StockRepoImpl{DB: db}
+		require.NoError(t, repo.SetConsiderSell(nil, true))
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("updates the given names", func(t *testing.T) {
+		db, mock := newMockDB(t)
+		repo := &StockRepoImpl{DB: db}
+		mock.ExpectExec(regexp.QuoteMeta("UPDATE stocks SET consider_sell=$1")).WillReturnResult(sqlmock.NewResult(0, 2))
+		require.NoError(t, repo.SetConsiderSell([]string{"BBCA", "BMRI"}, true))
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func TestStockUpdateDoesNotSetConsiderSell(t *testing.T) {
+	db, mock := newMockDB(t)
+	repo := &StockRepoImpl{DB: db}
+	// An edit may only keep or clear the flag (when the stock stops being owned), never set it.
+	mock.ExpectQuery(regexp.QuoteMeta("consider_sell=(consider_sell AND $9)")).
+		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("BBCA"))
+	_, err := repo.Update(Stock{Name: "BBCA"})
+	require.NoError(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
 }

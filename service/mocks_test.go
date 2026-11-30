@@ -32,6 +32,12 @@ type fakeStockRepo struct {
 	deleteFn func(string) (string, error)
 
 	updated []repository.Stock
+
+	created      []repository.Stock
+	deleted      []string
+	flagged      []string
+	unflagged    []string
+	considerFail error
 }
 
 func (f *fakeStockRepo) GetAll() ([]repository.Stock, error) { return f.getAllFn() }
@@ -45,7 +51,21 @@ func (f *fakeStockRepo) Update(s repository.Stock) (string, error) {
 	}
 	return s.Name, nil
 }
-func (f *fakeStockRepo) Delete(name string) (string, error) { return f.deleteFn(name) }
+func (f *fakeStockRepo) Delete(name string) (string, error) {
+	f.deleted = append(f.deleted, name)
+	if f.deleteFn != nil {
+		return f.deleteFn(name)
+	}
+	return name, nil
+}
+func (f *fakeStockRepo) SetConsiderSell(names []string, value bool) error {
+	if value {
+		f.flagged = append(f.flagged, names...)
+	} else {
+		f.unflagged = append(f.unflagged, names...)
+	}
+	return f.considerFail
+}
 
 type fakeInstagramRepo struct {
 	getAllFn func() ([]repository.InstagramAccount, error)

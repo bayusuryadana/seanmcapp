@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sean-wallet-v1'
+const CACHE_NAME = 'sean-wallet-v2'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
