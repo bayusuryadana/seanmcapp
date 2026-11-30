@@ -70,7 +70,7 @@ func (r *StockRepoImpl) Update(stock Stock) (string, error) {
 	}
 	var name string
 	err := r.DB.QueryRow(`
-		UPDATE stocks SET best_price=$1, current_price=$2, fair_price=$3, status=$4, buy_price=$5, lot=$6, buy_date=$7
+		UPDATE stocks SET best_price=$1, current_price=COALESCE($2, current_price), fair_price=$3, status=$4, buy_price=$5, lot=$6, buy_date=$7
 		WHERE name=$8 RETURNING name`,
 		stock.BestPrice, stock.CurrentPrice, stock.FairPrice, boolToBit(stock.Status), stock.BuyPrice, stock.Lot, stock.BuyDate, stock.Name).Scan(&name)
 	if err == sql.ErrNoRows {

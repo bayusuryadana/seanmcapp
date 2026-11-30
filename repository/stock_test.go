@@ -62,6 +62,16 @@ func TestStockUpdate(t *testing.T) {
 		assert.Equal(t, "BBCA", name)
 	})
 
+	t.Run("keeps the stored price when none is sent", func(t *testing.T) {
+		db, mock := newMockDB(t)
+		repo := &StockRepoImpl{DB: db}
+		mock.ExpectQuery(regexp.QuoteMeta("current_price=COALESCE($2, current_price)")).
+			WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("BBCA"))
+		_, err := repo.Update(Stock{Name: "BBCA"})
+		require.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
 	t.Run("not found", func(t *testing.T) {
 		db, mock := newMockDB(t)
 		repo := &StockRepoImpl{DB: db}
