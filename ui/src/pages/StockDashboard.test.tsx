@@ -31,32 +31,26 @@ describe('StockDashboard', () => {
     expect(screen.getByText('Wishlist')).toBeInTheDocument()
     expect(await screen.findByText('BBCA')).toBeInTheDocument()
     expect(screen.getByText('TLKM')).toBeInTheDocument()
-    expect(screen.getByText('Summary')).toBeInTheDocument()
     expect(screen.getByText('+100 (+1.43%)')).toBeInTheDocument()
     expect(screen.getByText('Rp +2,000 (+10.00%)')).toBeInTheDocument()
   })
 
-  it('collapses and expands the portfolio table', async () => {
+  it('renders plain sections with no collapsible accordions', async () => {
     render(<StockDashboard />)
     await screen.findByText('BBCA')
 
-    await userEvent.click(screen.getByRole('button', { name: /Portfolio/i }))
-    expect(screen.queryByText('BBCA')).not.toBeVisible()
-
-    await userEvent.click(screen.getByRole('button', { name: /Portfolio/i }))
-    expect(screen.getByText('BBCA')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Portfolio/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Summary' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Summary')).not.toBeInTheDocument()
+    expect(screen.getByText('Progression')).toBeVisible()
   })
 
-  it('collapses the whole summary and changes its selected range', async () => {
+  it('changes the selected range', async () => {
     render(<StockDashboard />)
     await screen.findByText('Progression')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Summary' }))
-    expect(screen.queryByText('Progression')).not.toBeVisible()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Summary' }))
-    expect(screen.getByText('Progression')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: '5D' }))
+    expect(screen.getByText('Showing: 5D')).toBeInTheDocument()
     await waitFor(() => expect(mockedApi.post).toHaveBeenCalledWith('/api/stock/progression?period=5d', {}))
     await waitFor(() => expect(mockedApi.post).toHaveBeenCalledWith('/api/stock/summary?period=5d', {}))
   })
@@ -77,10 +71,11 @@ describe('StockDashboard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Hide money values' }))
     expect(screen.getAllByText('Rp ••••••').length).toBeGreaterThan(0)
     expect(screen.getAllByText('••••••').length).toBeGreaterThan(0)
-    expect(screen.queryByText('20,000')).not.toBeInTheDocument()
+    expect(screen.getByText('Bought Rp ••••••')).toBeInTheDocument()
+    expect(screen.queryByText('Bought Rp 20,000')).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Show money values' }))
-    expect(screen.getByText('20,000')).toBeInTheDocument()
+    expect(screen.getByText('Bought Rp 20,000')).toBeInTheDocument()
   })
 
   it('opens the edit modal from a row', async () => {

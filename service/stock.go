@@ -7,7 +7,6 @@ import (
 	"math"
 	"seanmcapp/external"
 	"seanmcapp/repository"
-	"strings"
 	"time"
 )
 
@@ -72,28 +71,14 @@ func (s *StockServiceImpl) Run() {
 		return
 	}
 
-	var result []string
-	for _, stock := range stocks {
-		if stock.CurrentPrice == nil {
-			continue
-		}
-
-		if stock.Status == false && *stock.CurrentPrice <= stock.BestPrice {
-			result = append(result, fmt.Sprintf("%s hitting best price", stock.Name))
-		}
-
-		if stock.Status == true && *stock.CurrentPrice >= stock.FairPrice {
-			result = append(result, fmt.Sprintf("%s reaching fair price", stock.Name))
-		}
+	message := buildStockAlert(stocks)
+	if message == "" {
+		return
 	}
 
-	if len(result) > 0 {
-		log.Println("[INFO] stocks hit/reach")
-		finalResult := strings.Join(result, "\n")
-		_, err := s.TelegramClient.SendMessage(s.PersonalChatID, finalResult)
-		if err != nil {
-			log.Printf("[ERROR] cannot send message for the final result: %v\n", err)
-		}
+	log.Println("[INFO] stocks need attention")
+	if _, err := s.TelegramClient.SendMessage(s.PersonalChatID, message); err != nil {
+		log.Printf("[ERROR] cannot send message for the final result: %v\n", err)
 	}
 }
 
@@ -170,7 +155,7 @@ func (s *StockServiceImpl) GetAll() ([]DashboardStock, error) {
 	}
 	var dashboardStocks []DashboardStock
 	for _, st := range stocks {
-		dashboardStocks = append(dashboardStocks, DashboardStock(st))
+		dashboardStocks = append(dashboardStocks, toDashboardStock(st))
 	}
 	return dashboardStocks, nil
 }
@@ -370,8 +355,7 @@ func (s *StockServiceImpl) Create(stock DashboardStock) (string, error) {
 	if stock.BestPrice <= 0 || stock.FairPrice <= 0 {
 		return "", ValidationError{Message: "best_price and fair_price are required and must be > 0"}
 	}
-	st := repository.Stock(stock)
-	name, err := s.StockRepo.Create(st)
+	name, err := s.StockRepo.Create(stock.toRepository())
 	if err != nil {
 		log.Printf("[ERROR] cannot create stock: %v\n", err)
 	}
@@ -382,8 +366,7 @@ func (s *StockServiceImpl) Update(stock DashboardStock) (string, error) {
 	if stock.BestPrice <= 0 || stock.FairPrice <= 0 {
 		return "", ValidationError{Message: "best_price and fair_price are required and must be > 0"}
 	}
-	st := repository.Stock(stock)
-	name, err := s.StockRepo.Update(st)
+	name, err := s.StockRepo.Update(stock.toRepository())
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
 		log.Printf("[ERROR] cannot update stock: %v\n", err)
 	}
@@ -406,4 +389,32 @@ type DashboardStock struct {
 	Status       bool   `json:"status"`
 	BuyPrice     *int64 `json:"buy_price,omitempty"`
 	Lot          *int64 `json:"lot,omitempty"`
+	// Signal is computed by the backend and ignored on create/update.
+	Signal StockSignal `json:"signal"`
+}
+
+func toDashboardStock(st repository.Stock) DashboardStock {
+	stock := DashboardStock{
+		Name:         st.Name,
+		BestPrice:    st.BestPrice,
+		CurrentPrice: st.CurrentPrice,
+		FairPrice:    st.FairPrice,
+		Status:       st.Status,
+		BuyPrice:     st.BuyPrice,
+		Lot:          st.Lot,
+	}
+	stock.Signal = computeSignal(stock)
+	return stock
+}
+
+func (s DashboardStock) toRepository() repository.Stock {
+	return repository.Stock{
+		Name:         s.Name,
+		BestPrice:    s.BestPrice,
+		CurrentPrice: s.CurrentPrice,
+		FairPrice:    s.FairPrice,
+		Status:       s.Status,
+		BuyPrice:     s.BuyPrice,
+		Lot:          s.Lot,
+	}
 }

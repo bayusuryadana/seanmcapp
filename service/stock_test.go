@@ -203,7 +203,7 @@ func TestStockRunAlerts(t *testing.T) {
 
 	require.Len(t, tg.messages, 1)
 	assert.Equal(t, int64(99), tg.messages[0].chatID)
-	assert.Equal(t, "BBCA hitting best price\nTLKM reaching fair price", tg.messages[0].text)
+	assert.Equal(t, "📉 Wishlist\n• BBCA hitting best price\n\n💼 Portfolio\n• TLKM: time to sell", tg.messages[0].text)
 }
 
 func TestStockRunNoAlerts(t *testing.T) {

@@ -47,6 +47,17 @@ export type ApplyTemplateResult = {
   skipped: number;
 }
 
+export type StockSignal =
+  | 'time_to_sell'
+  | 'consider_sell_or_double_down'
+  | 'consider_double_down'
+  | 'good_price_to_add'
+  | 'near_target'
+  | 'hold'
+  | 'buy_zone'
+  | 'watch'
+  | 'no_price';
+
 export type WalletStock = {
   name: string;
   best_price?: number;
@@ -55,6 +66,7 @@ export type WalletStock = {
   status: boolean;
   buy_price?: number;
   lot?: number;
+  signal?: StockSignal;
 }
 
 export type DashboardPerformance = {

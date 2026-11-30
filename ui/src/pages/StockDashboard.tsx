@@ -1,13 +1,13 @@
-import { Accordion, AccordionDetails, AccordionSummary, Container, Grid, Box, Button, CircularProgress, IconButton, Stack, Typography } from "@mui/material"
+import { Container, Box, Button, CircularProgress, IconButton, Paper, Stack, Typography } from "@mui/material"
 import RefreshIcon from "@mui/icons-material/Refresh"
 import VisibilityIcon from "@mui/icons-material/Visibility"
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff"
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore"
 import { StockProgressPoint, StockSummary, WalletStock } from "../utils/model.ts"
 import { api } from "../utils/api.ts"
 import { useEffect, useState } from "react"
 import { STOCK_POOL_MONEY, dashboardPaperStyle } from "../utils/constant.ts"
 import { Stock } from "../components/Stock.tsx"
+import { Title } from "../components/Title.tsx"
 import { WalletStockModal } from "../components/WalletStockModal.tsx"
 import { AppAlert } from "../components/AppAlert.tsx"
 import { useAlert } from "../hooks/useAlert.ts"
@@ -124,6 +124,9 @@ export const StockDashboard = () => {
             {['all', '1d', '5d', '1mo', '3mo', '6mo', '1y', 'ytd'].map((item) => <Button key={item} size="small" variant={tablePeriod === item ? 'contained' : 'text'} onClick={() => changeTablePeriod(item)}>{item === 'all' ? 'Overall' : item.toUpperCase()}</Button>)}
           </Box>
           <Stack direction="row" spacing={0.5} alignItems="center">
+            <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', sm: 'inline' }, whiteSpace: 'nowrap' }}>
+              Showing: {tablePeriod === 'all' ? 'Overall' : tablePeriod.toUpperCase()}
+            </Typography>
             <IconButton aria-label={moneyVisible ? 'Hide money values' : 'Show money values'} onClick={() => setMoneyVisible((visible) => !visible)}>
               {moneyVisible ? <VisibilityOffIcon /> : <VisibilityIcon />}
             </IconButton>
@@ -138,33 +141,29 @@ export const StockDashboard = () => {
             </Button>
           </Stack>
         </Box>
-        <Grid container spacing={3}>
-          <Grid item md={12} xs={12}>
-            <Accordion defaultExpanded sx={{ ...dashboardPaperStyle, p: 0 }}>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />} aria-controls="summary-content" id="summary-header" sx={{ px: 2 }}>
-                <Typography variant="h5" sx={{ '&::after': { content: '""', display: 'block', width: 30, height: 2, mt: 0.75, borderRadius: 2, bgcolor: 'primary.main', opacity: 0.55 } }}>Summary</Typography>
-              </AccordionSummary>
-              <AccordionDetails id="summary-content" sx={{ px: 2, pt: 0, pb: 2 }}>
-                <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} alignItems="stretch">
-                  <Stack spacing={1.25} sx={{ width: { md: 230 }, flexShrink: 0 }}>
-                    <Box>
-                      <Typography variant="caption" color="text.secondary">Cash</Typography>
-                      <Typography variant="h6">{moneyVisible ? `Rp ${remainingMoney.toLocaleString()}` : 'Rp ••••••'}</Typography>
-                    </Box>
-                    <Box>
-                      <Typography variant="caption" color="text.secondary">Index</Typography>
-                      <Typography variant="h6" sx={{ color: changeColor(jkseDelta), fontWeight: 600 }}>
-                        {jkseDelta !== undefined && jkseDeltaPercentage !== undefined ? (moneyVisible ? `${signedNumber(jkseDelta)} (${signedPercentage(jkseDeltaPercentage)})` : '••••••') : '-'}
-                      </Typography>
-                    </Box>
-                    <Box>
-                      <Typography variant="caption" color="text.secondary">Porto</Typography>
-                      <Typography variant="h6" sx={{ color: changeColor(portfolioDelta), fontWeight: 600 }}>
-                        {portfolioDelta !== undefined && portfolioDeltaPercentage !== undefined ? (moneyVisible ? `Rp ${signedNumber(portfolioDelta)} (${signedPercentage(portfolioDeltaPercentage)})` : 'Rp ••••••') : '-'}
-                      </Typography>
-                    </Box>
-                  </Stack>
-                  <Box sx={{ flexGrow: 1, minWidth: 0, borderLeft: { md: 1 }, borderTop: { xs: 1, md: 0 }, borderColor: 'divider', pl: { md: 3 }, pt: { xs: 2, md: 0 } }}>
+        <Stack spacing={3}>
+          <Paper sx={dashboardPaperStyle}>
+            <Title>Portfolio</Title>
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} alignItems="stretch" sx={{ mb: 2 }}>
+              <Stack spacing={1.25} sx={{ width: { md: 230 }, flexShrink: 0 }}>
+                <Box>
+                  <Typography variant="caption" color="text.secondary">Cash</Typography>
+                  <Typography variant="h6">{moneyVisible ? `Rp ${remainingMoney.toLocaleString()}` : 'Rp ••••••'}</Typography>
+                </Box>
+                <Box>
+                  <Typography variant="caption" color="text.secondary">Index</Typography>
+                  <Typography variant="h6" sx={{ color: changeColor(jkseDelta), fontWeight: 600 }}>
+                    {jkseDelta !== undefined && jkseDeltaPercentage !== undefined ? (moneyVisible ? `${signedNumber(jkseDelta)} (${signedPercentage(jkseDeltaPercentage)})` : '••••••') : '-'}
+                  </Typography>
+                </Box>
+                <Box>
+                  <Typography variant="caption" color="text.secondary">Porto</Typography>
+                  <Typography variant="h6" sx={{ color: changeColor(portfolioDelta), fontWeight: 600 }}>
+                    {portfolioDelta !== undefined && portfolioDeltaPercentage !== undefined ? (moneyVisible ? `Rp ${signedNumber(portfolioDelta)} (${signedPercentage(portfolioDeltaPercentage)})` : 'Rp ••••••') : '-'}
+                  </Typography>
+                </Box>
+              </Stack>
+              <Box sx={{ flexGrow: 1, minWidth: 0, borderLeft: { md: 1 }, borderTop: { xs: 1, md: 0 }, borderColor: 'divider', pl: { md: 3 }, pt: { xs: 2, md: 0 } }}>
                 <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>Progression</Typography>
                 {progression.length > 0 ? (
                   <ResponsiveContainer width="100%" height={220}>
@@ -182,49 +181,32 @@ export const StockDashboard = () => {
                   <Typography color="text.secondary" variant="body2">Price progression will appear after prices are available.</Typography>
                 )}
               </Box>
-                </Stack>
-              </AccordionDetails>
-            </Accordion>
-          </Grid>
-          <Grid item xs={12} md={12}>
-            <Stack spacing={2}>
-              <Accordion defaultExpanded>
-                <AccordionSummary expandIcon={<ExpandMoreIcon />} aria-controls="portfolio-content" id="portfolio-header">
-                  <Typography variant="h5" sx={{ '&::after': { content: '""', display: 'block', width: 30, height: 2, mt: 0.75, borderRadius: 2, bgcolor: 'primary.main', opacity: 0.55 } }}>Portfolio</Typography>
-                </AccordionSummary>
-                <AccordionDetails id="portfolio-content">
-                  <Stock
-                    title="Portfolio"
-                    showTitle={false}
-                    rows={portfolio}
-                    showOwnedColumns={true}
-                    performance={tablePeriod === 'all' ? undefined : tableSummary?.positions}
-                    maskMoney={!moneyVisible}
-                    createHandler={() => openCreate({ name: '', status: true } as WalletStock)}
-                    editHandler={openEdit}
-                    deleteHandler={openDelete}
-                  />
-                </AccordionDetails>
-              </Accordion>
-              <Accordion defaultExpanded>
-                <AccordionSummary expandIcon={<ExpandMoreIcon />} aria-controls="wishlist-content" id="wishlist-header">
-                  <Typography variant="h5" sx={{ '&::after': { content: '""', display: 'block', width: 30, height: 2, mt: 0.75, borderRadius: 2, bgcolor: 'primary.main', opacity: 0.55 } }}>Wishlist</Typography>
-                </AccordionSummary>
-                <AccordionDetails id="wishlist-content">
-                  <Stock
-                    title="Wishlist"
-                    showTitle={false}
-                    rows={wishlist}
-                    showOwnedColumns={false}
-                    createHandler={() => openCreate({ name: '', status: false } as WalletStock)}
-                    editHandler={openEdit}
-                    deleteHandler={openDelete}
-                  />
-                </AccordionDetails>
-              </Accordion>
             </Stack>
-          </Grid>
-        </Grid>
+            <Stock
+              title="Portfolio"
+              showTitle={false}
+              rows={portfolio}
+              showOwnedColumns={true}
+              performance={tablePeriod === 'all' ? undefined : tableSummary?.positions}
+              maskMoney={!moneyVisible}
+              createHandler={() => openCreate({ name: '', status: true } as WalletStock)}
+              editHandler={openEdit}
+              deleteHandler={openDelete}
+            />
+          </Paper>
+          <Paper sx={dashboardPaperStyle}>
+            <Title>Wishlist</Title>
+            <Stock
+              title="Wishlist"
+              showTitle={false}
+              rows={wishlist}
+              showOwnedColumns={false}
+              createHandler={() => openCreate({ name: '', status: false } as WalletStock)}
+              editHandler={openEdit}
+              deleteHandler={openDelete}
+            />
+          </Paper>
+        </Stack>
       </Container>
 
       <WalletStockModal
