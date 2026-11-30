@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"strings"
@@ -285,4 +286,87 @@ func TestPreviewImportRefusesNonPDF(t *testing.T) {
 	svc, _ := newImportService(nil)
 	_, err := svc.PreviewImport([]byte("not a pdf"))
 	assert.ErrorAs(t, err, &ValidationError{})
+}
+
+// buildPDF writes a minimal text-only PDF, one page per entry, so the real extraction is tested
+// without a copyrighted file. Each line of a page becomes one text line.
+func buildPDF(pages []string) []byte {
+	var buf bytes.Buffer
+	var offsets []int
+	obj := func(body string) {
+		offsets = append(offsets, buf.Len())
+		fmt.Fprintf(&buf, "%d 0 obj\n%s\nendobj\n", len(offsets), body)
+	}
+	buf.WriteString("%PDF-1.4\n")
+	obj("<< /Type /Catalog /Pages 2 0 R >>")
+	kids := make([]string, len(pages))
+	for i := range pages {
+		kids[i] = fmt.Sprintf("%d 0 R", 4+i*2)
+	}
+	obj(fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", strings.Join(kids, " "), len(pages)))
+	obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
+	esc := strings.NewReplacer(`\`, `\\`, "(", `\(`, ")", `\)`)
+	for i, text := range pages {
+		var stream strings.Builder
+		stream.WriteString("BT /F1 10 Tf 12 TL 40 760 Td\n")
+		for _, line := range strings.Split(text, "\n") {
+			fmt.Fprintf(&stream, "(%s) Tj T*\n", esc.Replace(line))
+		}
+		stream.WriteString("ET")
+		obj(fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents %d 0 R >>", 5+i*2))
+		obj(fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", stream.Len(), stream.String()))
+	}
+	xref := buf.Len()
+	fmt.Fprintf(&buf, "xref\n0 %d\n0000000000 65535 f \n", len(offsets)+1)
+	for _, off := range offsets {
+		fmt.Fprintf(&buf, "%010d 00000 n \n", off)
+	}
+	fmt.Fprintf(&buf, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets)+1, xref)
+	return buf.Bytes()
+}
+
+func TestExtractPDFPagesReadsText(t *testing.T) {
+	pages, err := extractPDFPages(buildPDF([]string{"first page", "second page"}))
+	require.NoError(t, err)
+	require.Len(t, pages, 2)
+	assert.Contains(t, pages[0], "first page")
+	assert.Contains(t, pages[1], "second page")
+}
+
+func TestExtractPDFPagesRejectsOversizedFile(t *testing.T) {
+	_, err := extractPDFPages(make([]byte, maxImportPDF+1))
+	assert.ErrorAs(t, err, &ValidationError{})
+}
+
+func TestPreviewImportFromPDF(t *testing.T) {
+	stocks := []repository.Stock{
+		{Name: "AAAA", BestPrice: 1, FairPrice: 2, Status: true},
+		{Name: "GONE", BestPrice: 1, FairPrice: 2, Status: true},
+	}
+	svc, _ := newImportService(stocks)
+
+	preview, err := svc.PreviewImport(buildPDF(fakeEdition(12)))
+	require.NoError(t, err)
+	assert.Equal(t, ImportUpdate, rowFor(t, preview, "AAAA").Action)
+	assert.Equal(t, ImportConsiderSell, rowFor(t, preview, "GONE").Action)
+}
+
+func TestPreviewImportRefusesWhenTooManyWishlistStocksWouldGo(t *testing.T) {
+	var stocks []repository.Stock
+	for _, name := range []string{"WISA", "WISB", "WISC"} {
+		stocks = append(stocks, repository.Stock{Name: name, BestPrice: 1, FairPrice: 2})
+	}
+	svc, _ := newImportService(stocks)
+
+	_, err := svc.PreviewImport(buildPDF(fakeEdition(12)))
+	var ve ValidationError
+	require.ErrorAs(t, err, &ve)
+	assert.Contains(t, ve.Message, "wishlist")
+}
+
+func TestPreviewImportReportsRepoError(t *testing.T) {
+	svc, repo := newImportService(nil)
+	repo.getAllFn = func() ([]repository.Stock, error) { return nil, errors.New("db down") }
+	_, err := svc.PreviewImport(buildPDF(fakeEdition(12)))
+	assert.EqualError(t, err, "db down")
 }
