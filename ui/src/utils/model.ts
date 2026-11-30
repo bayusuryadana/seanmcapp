@@ -66,6 +66,7 @@ export type WalletStock = {
   status: boolean;
   buy_price?: number;
   lot?: number;
+  buy_date?: string; // YYYY-MM-DD, first purchase date
   signal?: StockSignal;
 }
 
@@ -78,6 +79,8 @@ export type StockSummary = {
   jkse: DashboardPerformance;
   portfolio: DashboardPerformance;
   positions: Record<string, DashboardPerformance>;
+  // Index return over the same holding windows as the portfolio (weighted by position size).
+  benchmark?: DashboardPerformance;
 }
 
 export type StockProgressPoint = {

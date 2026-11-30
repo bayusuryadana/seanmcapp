@@ -47,6 +47,9 @@ type DashboardSummary struct {
 	JKSE      DashboardPerformance            `json:"jkse"`
 	Portfolio DashboardPerformance            `json:"portfolio"`
 	Positions map[string]DashboardPerformance `json:"positions"`
+	// Benchmark is the Index return over the same holding windows as the portfolio,
+	// weighted by position size, so it can be compared with Portfolio like for like.
+	Benchmark DashboardPerformance `json:"benchmark"`
 }
 
 // DashboardProgressPoint compares each series' return from the first point in
@@ -117,6 +120,7 @@ func (s *StockServiceImpl) fetchAndUpdatePrices(stocks []DashboardStock) {
 				Status:       stock.Status,
 				BuyPrice:     stock.BuyPrice,
 				Lot:          stock.Lot,
+				BuyDate:      stock.BuyDate.toTime(),
 			}
 			if _, err := s.StockRepo.Update(updatedStock); err != nil {
 				log.Printf("[ERROR] cannot update stock: %v\n", err)
@@ -180,25 +184,39 @@ func (s *StockServiceImpl) GetSummary(period string) (DashboardSummary, error) {
 	if err != nil {
 		return DashboardSummary{}, err
 	}
-	var current, reference float64
+	var current, reference, benchmarkCurrent float64
 	positions := map[string]DashboardPerformance{}
+	indexLatest, ok := s.priceCache.priceAt("^JKSE", time.Now())
+	if !ok {
+		return DashboardSummary{}, errors.New("index price history is not available yet")
+	}
 	for _, stock := range stocks {
 		if !stock.Status || stock.Lot == nil {
 			continue
 		}
-		latest, baseline, err := s.priceCache.prices(stock.Name, period)
+		latest, baseline, baselineDate, err := s.priceCache.pricesSince(stock.Name, period, stock.BuyDate)
 		if err != nil {
 			return DashboardSummary{}, err
+		}
+		indexBase, ok := s.priceCache.priceAt("^JKSE", baselineDate)
+		if !ok {
+			return DashboardSummary{}, errors.New("not enough index price history")
 		}
 		shares := float64(*stock.Lot * 100)
 		current += latest * shares
 		reference += baseline * shares
+		benchmarkCurrent += baseline * shares * indexLatest / indexBase
 		positions[stock.Name] = performanceFrom(latest*shares, baseline*shares)
 	}
 	if reference == 0 {
 		return DashboardSummary{}, errors.New("portfolio has no price history")
 	}
-	return DashboardSummary{JKSE: jkse, Portfolio: performanceFrom(current, reference), Positions: positions}, nil
+	return DashboardSummary{
+		JKSE:      jkse,
+		Portfolio: performanceFrom(current, reference),
+		Positions: positions,
+		Benchmark: performanceFrom(benchmarkCurrent, reference),
+	}, nil
 }
 
 func (s *StockServiceImpl) GetProgression(period string) ([]DashboardProgressPoint, error) {
@@ -219,31 +237,23 @@ func (s *StockServiceImpl) GetProgression(period string) ([]DashboardProgressPoi
 	if err != nil {
 		return nil, err
 	}
-	histories := make(map[string][]external.HistoricalPrice)
+	holdings := make([]holding, 0, len(stocks))
 	for _, stock := range stocks {
 		if stock.Status && stock.Lot != nil {
-			histories[stock.Name] = s.priceCache.get(stock.Name)
+			holdings = append(holdings, holding{
+				history: s.priceCache.get(stock.Name),
+				shares:  float64(*stock.Lot * 100),
+				since:   stock.BuyDate,
+			})
 		}
 	}
-	if len(histories) == 0 {
+	if len(holdings) == 0 {
 		return nil, errors.New("portfolio has no holdings")
 	}
 
-	points := make([]DashboardProgressPoint, 0, len(indexHistory))
-	for _, index := range indexHistory {
-		portfolio, ok := portfolioValueAt(stocks, histories, index.Date)
-		if !ok {
-			continue
-		}
-		points = append(points, DashboardProgressPoint{Date: index.Date.Format("2006-01-02"), Index: index.Close, Portfolio: portfolio})
-	}
+	points := buildProgression(indexHistory, holdings)
 	if len(points) < 2 {
 		return nil, errors.New("not enough price history for progression")
-	}
-	baseIndex, basePortfolio := points[0].Index, points[0].Portfolio
-	for i := range points {
-		points[i].Index = (points[i].Index/baseIndex - 1) * 100
-		points[i].Portfolio = (points[i].Portfolio/basePortfolio - 1) * 100
 	}
 	return aggregateProgression(points, period), nil
 }
@@ -273,26 +283,49 @@ func historyForPeriod(history []external.HistoricalPrice, period string) []exter
 	return history
 }
 
-func portfolioValueAt(stocks []repository.Stock, histories map[string][]external.HistoricalPrice, at time.Time) (float64, bool) {
-	var total float64
-	for _, stock := range stocks {
-		if !stock.Status || stock.Lot == nil {
-			continue
-		}
-		history := histories[stock.Name]
-		index := -1
-		for i := len(history) - 1; i >= 0; i-- {
-			if !history[i].Date.After(at) {
-				index = i
+type holding struct {
+	history []external.HistoricalPrice
+	shares  float64
+	since   *time.Time
+}
+
+// buildProgression returns the cumulative return of the portfolio and of the Index over
+// the given index days. Each holding enters on its buy date (or the first day when it has
+// none or it is older than the range), and both series are measured against the same
+// invested amount, so a late purchase does not make the lines jump.
+func buildProgression(indexHistory []external.HistoricalPrice, holdings []holding) []DashboardProgressPoint {
+	type entry struct{ stockPrice, indexPrice float64 }
+	entries := make([]*entry, len(holdings))
+	var points []DashboardProgressPoint
+	for _, day := range indexHistory {
+		var value, invested, indexValue float64
+		complete := true
+		for i, h := range holdings {
+			if h.since != nil && dayKey(day.Date) < dayKey(*h.since) {
+				continue // not bought yet
+			}
+			price, ok := priceAtOrBefore(h.history, day.Date)
+			if !ok {
+				complete = false
 				break
 			}
+			if entries[i] == nil {
+				entries[i] = &entry{stockPrice: price, indexPrice: day.Close}
+			}
+			invested += entries[i].stockPrice * h.shares
+			value += price * h.shares
+			indexValue += entries[i].stockPrice * h.shares * day.Close / entries[i].indexPrice
 		}
-		if index < 0 {
-			return 0, false
+		if !complete || invested == 0 {
+			continue
 		}
-		total += history[index].Close * float64(*stock.Lot*100)
+		points = append(points, DashboardProgressPoint{
+			Date:      day.Date.Format(dateLayout),
+			Index:     (indexValue/invested - 1) * 100,
+			Portfolio: (value/invested - 1) * 100,
+		})
 	}
-	return total, total > 0
+	return points
 }
 
 func aggregateProgression(points []DashboardProgressPoint, period string) []DashboardProgressPoint {
@@ -352,8 +385,8 @@ func (s *StockServiceImpl) cacheHistory(stocks []DashboardStock) {
 }
 
 func (s *StockServiceImpl) Create(stock DashboardStock) (string, error) {
-	if stock.BestPrice <= 0 || stock.FairPrice <= 0 {
-		return "", ValidationError{Message: "best_price and fair_price are required and must be > 0"}
+	if err := stock.validate(); err != nil {
+		return "", err
 	}
 	name, err := s.StockRepo.Create(stock.toRepository())
 	if err != nil {
@@ -363,8 +396,8 @@ func (s *StockServiceImpl) Create(stock DashboardStock) (string, error) {
 }
 
 func (s *StockServiceImpl) Update(stock DashboardStock) (string, error) {
-	if stock.BestPrice <= 0 || stock.FairPrice <= 0 {
-		return "", ValidationError{Message: "best_price and fair_price are required and must be > 0"}
+	if err := stock.validate(); err != nil {
+		return "", err
 	}
 	name, err := s.StockRepo.Update(stock.toRepository())
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
@@ -382,13 +415,14 @@ func (s *StockServiceImpl) Delete(name string) (string, error) {
 }
 
 type DashboardStock struct {
-	Name         string `json:"name"`
-	BestPrice    int64  `json:"best_price"`
-	CurrentPrice *int64 `json:"current_price,omitempty"`
-	FairPrice    int64  `json:"fair_price"`
-	Status       bool   `json:"status"`
-	BuyPrice     *int64 `json:"buy_price,omitempty"`
-	Lot          *int64 `json:"lot,omitempty"`
+	Name         string    `json:"name"`
+	BestPrice    int64     `json:"best_price"`
+	CurrentPrice *int64    `json:"current_price,omitempty"`
+	FairPrice    int64     `json:"fair_price"`
+	Status       bool      `json:"status"`
+	BuyPrice     *int64    `json:"buy_price,omitempty"`
+	Lot          *int64    `json:"lot,omitempty"`
+	BuyDate      *DateOnly `json:"buy_date,omitempty"`
 	// Signal is computed by the backend and ignored on create/update.
 	Signal StockSignal `json:"signal"`
 }
@@ -403,6 +437,9 @@ func toDashboardStock(st repository.Stock) DashboardStock {
 		BuyPrice:     st.BuyPrice,
 		Lot:          st.Lot,
 	}
+	if st.BuyDate != nil {
+		stock.BuyDate = &DateOnly{*st.BuyDate}
+	}
 	stock.Signal = computeSignal(stock)
 	return stock
 }
@@ -416,5 +453,24 @@ func (s DashboardStock) toRepository() repository.Stock {
 		Status:       s.Status,
 		BuyPrice:     s.BuyPrice,
 		Lot:          s.Lot,
+		BuyDate:      s.BuyDate.toTime(),
 	}
+}
+
+func (d *DateOnly) toTime() *time.Time {
+	if d == nil {
+		return nil
+	}
+	t := d.Time
+	return &t
+}
+
+func (s DashboardStock) validate() error {
+	if s.BestPrice <= 0 || s.FairPrice <= 0 {
+		return ValidationError{Message: "best_price and fair_price are required and must be > 0"}
+	}
+	if s.BuyDate != nil && dayKey(s.BuyDate.Time) > dayKey(time.Now()) {
+		return ValidationError{Message: "buy_date cannot be in the future"}
+	}
+	return nil
 }

@@ -72,14 +72,23 @@ describe('Stock', () => {
     expect(screen.getByText('Consider sell or double-down')).toBeInTheDocument()
   })
 
-  it('sorts the portfolio by total bought, biggest first', () => {
+  it('sorts the portfolio by P/L percentage, best first, missing last', () => {
     const rows: WalletStock[] = [
-      { ...owned, name: 'SMALL', lot: 1 },
-      { ...owned, name: 'BIG', lot: 10 },
+      { ...owned, name: 'LOW', current_price: 105, lot: 100 }, // +5% with the biggest position
+      { ...owned, name: 'HIGH', current_price: 120, lot: 1 }, // +20%
       { name: 'NONE', best_price: 100, fair_price: 200, status: true },
+      { ...owned, name: 'LOSS', current_price: 90, lot: 5 }, // -10%
     ]
     render(<Stock title="Portfolio" rows={rows} showOwnedColumns {...handlers()} />)
-    expect(bodyRows().map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['BIG', 'SMALL', 'NONE'])
+    expect(bodyRows().map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['HIGH', 'LOW', 'LOSS', 'NONE'])
+  })
+
+  it('sorts by the period percentage when performance is given', () => {
+    const rows: WalletStock[] = [{ ...owned, name: 'A' }, { ...owned, name: 'B' }]
+    render(
+      <Stock title="Portfolio" rows={rows} showOwnedColumns performance={{ A: { delta: 1, percentage: 1 }, B: { delta: 2, percentage: 3 } }} {...handlers()} />
+    )
+    expect(bodyRows().map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['B', 'A'])
   })
 
   it('sorts the wishlist by closest to best price, missing prices last', () => {

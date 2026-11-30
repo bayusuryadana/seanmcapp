@@ -68,7 +68,7 @@ const signed = (value: number) => `${value > 0 ? '+' : ''}${value.toLocaleString
 export const Stock = (props: StockProps) => {
   const showOwnedColumns = props.showOwnedColumns ?? true
   const showTitle = props.showTitle ?? true
-  // Portfolio: biggest position first. Wishlist: closest to the best price first.
+  // Portfolio: best P/L % first. Wishlist: closest to the best price first.
   const [orderBy, setOrderBy] = useState<SortKey>(showOwnedColumns ? 'position' : 'range')
   const [order, setOrder] = useState<SortOrder>(showOwnedColumns ? 'desc' : 'asc')
 
@@ -80,7 +80,8 @@ export const Stock = (props: StockProps) => {
   const valueFor = (row: WalletStock, key: SortKey) => {
     if (key === 'name') return row.name
     if (key === 'range') return getDistanceToBest(row)
-    return getTotalBought(row)
+    // Same percentage the Position column shows (period performance, else since buy).
+    return props.performance?.[row.name]?.percentage ?? getProfitLossPercentage(row)
   }
 
   // Rows without a value always go last, regardless of the direction.

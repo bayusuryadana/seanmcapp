@@ -17,6 +17,8 @@ interface Props {
   onSuccess: () => void
 }
 
+const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD in local time
+
 const parseOptionalNumber = (value: string) => {
   if (value === '') {
     return undefined
@@ -39,8 +41,12 @@ export const WalletStockModal = (props: Props) => {
     : undefined
 
   const validateOwnedFields = () => {
-    if (isOwned && ((data?.buy_price ?? 0) <= 0 || (data?.lot ?? 0) <= 0)) {
-      showError('Buy Price and Lot are required when Owned is true!')
+    if (isOwned && ((data?.buy_price ?? 0) <= 0 || (data?.lot ?? 0) <= 0 || !data?.buy_date)) {
+      showError('Buy Price, Lot and Buy Date are required when Owned is true!')
+      return false
+    }
+    if (isOwned && data?.buy_date && data.buy_date > today()) {
+      showError('Buy Date cannot be in the future!')
       return false
     }
     return true
@@ -61,6 +67,7 @@ export const WalletStockModal = (props: Props) => {
     status: isOwned,
     buy_price: isOwned ? (data?.buy_price ?? null) : null,
     lot: isOwned ? (data?.lot ?? null) : null,
+    buy_date: isOwned ? (data?.buy_date || null) : null,
   })
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -149,6 +156,7 @@ export const WalletStockModal = (props: Props) => {
                     status: event.target.checked,
                     buy_price: event.target.checked ? data?.buy_price : undefined,
                     lot: event.target.checked ? data?.lot : undefined,
+                    buy_date: event.target.checked ? data?.buy_date : undefined,
                   } as WalletStock)}
                 />
               }
@@ -181,6 +189,20 @@ export const WalletStockModal = (props: Props) => {
                   value={data?.lot ?? ''}
                   onChange={(event) => setData({...data, lot: parseOptionalNumber(event.target.value)} as WalletStock)}
                   helperText="1 lot = 100 shares"
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <InputLabel>Buy Date</InputLabel>
+                <TextField
+                  required
+                  fullWidth
+                  name="buy_date"
+                  type="date"
+                  variant="standard"
+                  value={data?.buy_date ?? ''}
+                  inputProps={{ max: today() }}
+                  onChange={(event) => setData({...data, buy_date: event.target.value || undefined} as WalletStock)}
+                  helperText="First purchase date"
                 />
               </Grid>
               <Grid item xs={12}>

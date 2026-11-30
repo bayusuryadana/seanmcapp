@@ -121,12 +121,6 @@ func TestHistoryForPeriodAndPortfolioValue(t *testing.T) {
 		assert.NotEmpty(t, historyForPeriod(points, period), period)
 	}
 
-	stocks := []repository.Stock{{Name: "BBCA", Status: true, Lot: ptr[int64](2)}}
-	value, ok := portfolioValueAt(stocks, map[string][]external.HistoricalPrice{"BBCA": points}, now)
-	assert.True(t, ok)
-	assert.Equal(t, 22000.0, value)
-	_, ok = portfolioValueAt(stocks, map[string][]external.HistoricalPrice{}, now)
-	assert.False(t, ok)
 }
 
 func TestStockCreateValidation(t *testing.T) {
@@ -247,4 +241,97 @@ func TestStockRunGetAllError(t *testing.T) {
 
 	svc.Run()
 	assert.Empty(t, tg.messages)
+}
+
+func day(daysAgo int) time.Time {
+	now := time.Now()
+	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -daysAgo)
+}
+
+// 8 days of history: the index doubles in value from 100 to 200, the stock goes 10 -> 20.
+func buyDateService(stocks []repository.Stock) *StockServiceImpl {
+	svc := &StockServiceImpl{
+		StockRepo:  &fakeStockRepo{getAllFn: func() ([]repository.Stock, error) { return stocks, nil }},
+		priceCache: newPriceCache(),
+	}
+	var index, stock []external.HistoricalPrice
+	for i := 0; i <= 7; i++ {
+		index = append(index, external.HistoricalPrice{Date: day(7 - i), Close: float64(100 + i*100/7)})
+		stock = append(stock, external.HistoricalPrice{Date: day(7 - i), Close: float64(10 + i)})
+	}
+	svc.priceCache.put("^JKSE", index)
+	svc.priceCache.put("BBCA", stock)
+	return svc
+}
+
+func TestSummaryClipsWindowToBuyDate(t *testing.T) {
+	lot := ptr[int64](1)
+	t.Run("no buy date uses the full window", func(t *testing.T) {
+		svc := buyDateService([]repository.Stock{{Name: "BBCA", Status: true, Lot: lot}})
+		got, err := svc.GetSummary("5d")
+		require.NoError(t, err)
+		assert.InDelta(t, (17.0-12.0)/12.0*100, got.Portfolio.Percentage, 0.001)
+	})
+
+	t.Run("bought before the period start behaves like no buy date", func(t *testing.T) {
+		d := day(30)
+		svc := buyDateService([]repository.Stock{{Name: "BBCA", Status: true, Lot: lot, BuyDate: &d}})
+		got, err := svc.GetSummary("5d")
+		require.NoError(t, err)
+		assert.InDelta(t, (17.0-12.0)/12.0*100, got.Portfolio.Percentage, 0.001)
+	})
+
+	t.Run("bought inside the period is measured from the buy date, index too", func(t *testing.T) {
+		d := day(2)
+		svc := buyDateService([]repository.Stock{{Name: "BBCA", Status: true, Lot: lot, BuyDate: &d}})
+		got, err := svc.GetSummary("5d")
+		require.NoError(t, err)
+		// stock 15 -> 17, index 171 -> 200
+		assert.InDelta(t, (17.0-15.0)/15.0*100, got.Portfolio.Percentage, 0.001)
+		assert.InDelta(t, (200.0-171.0)/171.0*100, got.Benchmark.Percentage, 0.001)
+	})
+
+	t.Run("bought today has no movement yet", func(t *testing.T) {
+		d := day(0)
+		svc := buyDateService([]repository.Stock{{Name: "BBCA", Status: true, Lot: lot, BuyDate: &d}})
+		got, err := svc.GetSummary("5d")
+		require.NoError(t, err)
+		assert.Equal(t, 0.0, got.Portfolio.Delta)
+		assert.Equal(t, 0.0, got.Benchmark.Delta)
+	})
+}
+
+func TestProgressionEntersHoldingOnBuyDate(t *testing.T) {
+	d := day(3)
+	svc := buyDateService([]repository.Stock{{Name: "BBCA", Status: true, Lot: ptr[int64](1), BuyDate: &d}})
+	points, err := svc.GetProgression("5d")
+	require.NoError(t, err)
+	require.NotEmpty(t, points)
+	// The line starts flat at the buy date instead of showing gains from before it.
+	assert.Equal(t, day(3).Format("2006-01-02"), points[0].Date)
+	assert.Equal(t, 0.0, points[0].Portfolio)
+	assert.Equal(t, 0.0, points[0].Index)
+	assert.Greater(t, points[len(points)-1].Portfolio, 0.0)
+}
+
+func TestStockBuyDateValidation(t *testing.T) {
+	svc := &StockServiceImpl{StockRepo: &fakeStockRepo{
+		createFn: func(s repository.Stock) (string, error) { return s.Name, nil },
+	}}
+	future := DateOnly{time.Now().AddDate(0, 0, 3)}
+	_, err := svc.Create(DashboardStock{Name: "BBCA", BestPrice: 1, FairPrice: 2, BuyDate: &future})
+	assert.ErrorAs(t, err, &ValidationError{})
+
+	today := DateOnly{time.Now()}
+	_, err = svc.Create(DashboardStock{Name: "BBCA", BestPrice: 1, FairPrice: 2, BuyDate: &today})
+	assert.NoError(t, err)
+}
+
+func TestDateOnlyJSON(t *testing.T) {
+	var d DateOnly
+	require.NoError(t, d.UnmarshalJSON([]byte(`"2026-03-14"`)))
+	out, err := d.MarshalJSON()
+	require.NoError(t, err)
+	assert.Equal(t, `"2026-03-14"`, string(out))
+	assert.Error(t, d.UnmarshalJSON([]byte(`"14/03/2026"`)))
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"regexp"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
@@ -15,15 +16,18 @@ func TestStockGetAll(t *testing.T) {
 	db, mock := newMockDB(t)
 	repo := &StockRepoImpl{DB: db}
 
-	rows := sqlmock.NewRows([]string{"name", "best_price", "current_price", "fair_price", "status", "buy_price", "lot"}).
-		AddRow("BBCA", 100, 150, 200, true, 90, 5)
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM stocks")).WillReturnRows(rows)
+	buyDate := time.Date(2026, 3, 14, 0, 0, 0, 0, time.UTC)
+	rows := sqlmock.NewRows([]string{"name", "best_price", "current_price", "fair_price", "status", "buy_price", "lot", "buy_date"}).
+		AddRow("BBCA", 100, 150, 200, true, 90, 5, buyDate)
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT name, best_price, current_price, fair_price, status, buy_price, lot, buy_date FROM stocks")).WillReturnRows(rows)
 
 	got, err := repo.GetAll()
 	require.NoError(t, err)
 	require.Len(t, got, 1)
 	assert.Equal(t, "BBCA", got[0].Name)
 	assert.Equal(t, int64(150), *got[0].CurrentPrice)
+	require.NotNil(t, got[0].BuyDate)
+	assert.Equal(t, buyDate, *got[0].BuyDate)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -91,7 +95,7 @@ func TestStockGetAllError(t *testing.T) {
 	db, mock := newMockDB(t)
 	repo := &StockRepoImpl{DB: db}
 
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM stocks")).WillReturnError(errors.New("query failed"))
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT name, best_price, current_price, fair_price, status, buy_price, lot, buy_date FROM stocks")).WillReturnError(errors.New("query failed"))
 
 	_, err := repo.GetAll()
 	assert.Error(t, err)

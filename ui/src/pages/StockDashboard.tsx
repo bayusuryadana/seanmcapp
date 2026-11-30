@@ -1,4 +1,4 @@
-import { Container, Box, Button, CircularProgress, IconButton, Paper, Stack, Typography } from "@mui/material"
+import { Alert, Container, Box, Button, CircularProgress, Divider, Grid, IconButton, LinearProgress, Paper, Stack, Typography } from "@mui/material"
 import RefreshIcon from "@mui/icons-material/Refresh"
 import VisibilityIcon from "@mui/icons-material/Visibility"
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff"
@@ -12,7 +12,11 @@ import { WalletStockModal } from "../components/WalletStockModal.tsx"
 import { AppAlert } from "../components/AppAlert.tsx"
 import { useAlert } from "../hooks/useAlert.ts"
 import { useModal } from "../hooks/useModal.ts"
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { StatCard } from "../components/StatCard.tsx"
+import { PortfolioChart } from "../components/PortfolioChart.tsx"
+import { gapVsIndex, investedPercent, sinceBuyTotals } from "../utils/stock.ts"
+
+const PERIODS = ['1d', '5d', '1mo', '3mo', '6mo', 'ytd', '1y']
 
 export const StockDashboard = () => {
 
@@ -20,12 +24,29 @@ export const StockDashboard = () => {
   const { modal, openCreate, openEdit, openDelete, close } = useModal<WalletStock>()
   const [stocks, setStocks] = useState<WalletStock[]>([])
   const [summary, setSummary] = useState<StockSummary | null>(null)
-  const [period, setPeriod] = useState('1d')
-  const [tableSummary, setTableSummary] = useState<StockSummary | null>(null)
-  const [tablePeriod, setTablePeriod] = useState('all')
+  // 'all' (Overall) is since-buy and has no Index comparison; the other values are fixed windows.
+  const [period, setPeriod] = useState('all')
   const [progression, setProgression] = useState<StockProgressPoint[]>([])
   const [refreshing, setRefreshing] = useState(false)
   const [moneyVisible, setMoneyVisible] = useState(true)
+
+  const loadPeriod = (selectedPeriod: string) => {
+    if (selectedPeriod === 'all') {
+      setSummary(null)
+      setProgression([])
+      return
+    }
+    api.post(`/api/stock/summary?period=${selectedPeriod}`, {})
+    .then((response) => setSummary(response.data.data ?? null))
+    .catch(() => setSummary(null))
+    if (selectedPeriod === '1d') {
+      setProgression([])
+      return
+    }
+    api.post(`/api/stock/progression?period=${selectedPeriod}`, {})
+    .then((response) => setProgression(response.data.data ?? []))
+    .catch(() => setProgression([]))
+  }
 
   const getStocks = () => {
     api.post('/api/stock/getAll', {})
@@ -35,39 +56,12 @@ export const StockDashboard = () => {
     })
     .catch(() => showError('Data failed to fetch/parse!'))
 
-    getSummary(period)
-    getProgression(tablePeriod)
-  }
-
-  const getSummary = (selectedPeriod: string) => {
-    api.post(`/api/stock/summary?period=${selectedPeriod}`, {})
-    .then((response) => setSummary(response.data.data ?? null))
-    .catch(() => setSummary(null))
+    loadPeriod(period)
   }
 
   const changePeriod = (selectedPeriod: string) => {
     setPeriod(selectedPeriod)
-    getSummary(selectedPeriod)
-  }
-
-  const getProgression = (selectedPeriod: string) => {
-    api.post(`/api/stock/progression?period=${selectedPeriod}`, {})
-    .then((response) => setProgression(response.data.data ?? []))
-    .catch(() => setProgression([]))
-  }
-
-  const changeTablePeriod = (selectedPeriod: string) => {
-    setTablePeriod(selectedPeriod)
-    getProgression(selectedPeriod)
-    if (selectedPeriod === 'all') {
-      setTableSummary(null)
-      changePeriod('1d')
-      return
-    }
-    api.post(`/api/stock/summary?period=${selectedPeriod}`, {})
-    .then((response) => setTableSummary(response.data.data ?? null))
-    .catch(() => setTableSummary(null))
-    changePeriod(selectedPeriod)
+    loadPeriod(selectedPeriod)
   }
 
   useEffect(() => {
@@ -81,8 +75,7 @@ export const StockDashboard = () => {
     .then((response) => {
       clearAlert()
       setStocks(response.data.data ?? [])
-      getSummary(period)
-      getProgression(tablePeriod)
+      loadPeriod(period)
     })
     .catch(() => showError('Failed to refresh prices!'))
     .finally(() => setRefreshing(false))
@@ -103,10 +96,23 @@ export const StockDashboard = () => {
     return sum + (stock.buy_price * stock.lot * 100)
   }, 0)
   const remainingMoney = STOCK_POOL_MONEY - totalBought
-  const jkseDelta = summary?.jkse?.delta
-  const jkseDeltaPercentage = summary?.jkse?.percentage
-  const portfolioDelta = summary?.portfolio?.delta
-  const portfolioDeltaPercentage = summary?.portfolio?.percentage
+  const isOverall = period === 'all'
+  const missingBuyDate = portfolio.filter((stock) => !stock.buy_date).length
+  const invested = investedPercent(totalBought, STOCK_POOL_MONEY)
+
+  // Overall: since-buy P/L from the stock list, no Index comparison (n/a).
+  // Other periods: the backend clips each stock's window to its buy date.
+  const overall = sinceBuyTotals(portfolio)
+  const portfolioPerformance = isOverall ? overall : summary?.portfolio
+  const jkse = isOverall ? undefined : summary?.jkse
+  const benchmark = isOverall ? undefined : summary?.benchmark
+  const gap = gapVsIndex(portfolioPerformance?.percentage, benchmark?.percentage)
+  const periodLabel = isOverall ? 'Since buy' : period.toUpperCase()
+  const jkseDelta = jkse?.delta
+  const jkseDeltaPercentage = jkse?.percentage
+  const portfolioDelta = portfolioPerformance?.delta
+  const portfolioDeltaPercentage = portfolioPerformance?.percentage
+  const notApplicable = 'n/a'
 
   const signedNumber = (value: number) => `${value > 0 ? '+' : ''}${value.toLocaleString()}`
   const signedPercentage = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(2)}%`
@@ -120,12 +126,14 @@ export const StockDashboard = () => {
       <Container maxWidth="lg" sx={{ mt: { xs: 2, sm: 4 }, mb: { xs: 2, sm: 4 }, px: { xs: 2, sm: 3 } }}>
         <AppAlert alert={alert} sx={{ mb: 2 }} />
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 2 }}>
-          <Box sx={{ display: 'flex', overflowX: 'auto', whiteSpace: 'nowrap', WebkitOverflowScrolling: 'touch', flexGrow: 1 }}>
-            {['all', '1d', '5d', '1mo', '3mo', '6mo', '1y', 'ytd'].map((item) => <Button key={item} size="small" variant={tablePeriod === item ? 'contained' : 'text'} onClick={() => changeTablePeriod(item)}>{item === 'all' ? 'Overall' : item.toUpperCase()}</Button>)}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.5, flexGrow: 1 }}>
+            <Button size="small" variant={isOverall ? 'contained' : 'outlined'} onClick={() => changePeriod('all')}>Overall</Button>
+            <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+            {PERIODS.map((item) => <Button key={item} size="small" variant={period === item ? 'contained' : 'text'} onClick={() => changePeriod(item)}>{item.toUpperCase()}</Button>)}
           </Box>
           <Stack direction="row" spacing={0.5} alignItems="center">
             <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', sm: 'inline' }, whiteSpace: 'nowrap' }}>
-              Showing: {tablePeriod === 'all' ? 'Overall' : tablePeriod.toUpperCase()}
+              Showing: {isOverall ? 'Overall (since buy)' : period.toUpperCase()}
             </Typography>
             <IconButton aria-label={moneyVisible ? 'Hide money values' : 'Show money values'} onClick={() => setMoneyVisible((visible) => !visible)}>
               {moneyVisible ? <VisibilityOffIcon /> : <VisibilityIcon />}
@@ -144,50 +152,64 @@ export const StockDashboard = () => {
         <Stack spacing={3}>
           <Paper sx={dashboardPaperStyle}>
             <Title>Portfolio</Title>
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} alignItems="stretch" sx={{ mb: 2 }}>
-              <Stack spacing={1.25} sx={{ width: { md: 230 }, flexShrink: 0 }}>
-                <Box>
-                  <Typography variant="caption" color="text.secondary">Cash</Typography>
-                  <Typography variant="h6">{moneyVisible ? `Rp ${remainingMoney.toLocaleString()}` : 'Rp ••••••'}</Typography>
-                </Box>
-                <Box>
-                  <Typography variant="caption" color="text.secondary">Index</Typography>
-                  <Typography variant="h6" sx={{ color: changeColor(jkseDelta), fontWeight: 600 }}>
-                    {jkseDelta !== undefined && jkseDeltaPercentage !== undefined ? (moneyVisible ? `${signedNumber(jkseDelta)} (${signedPercentage(jkseDeltaPercentage)})` : '••••••') : '-'}
-                  </Typography>
-                </Box>
-                <Box>
-                  <Typography variant="caption" color="text.secondary">Porto</Typography>
-                  <Typography variant="h6" sx={{ color: changeColor(portfolioDelta), fontWeight: 600 }}>
-                    {portfolioDelta !== undefined && portfolioDeltaPercentage !== undefined ? (moneyVisible ? `Rp ${signedNumber(portfolioDelta)} (${signedPercentage(portfolioDeltaPercentage)})` : 'Rp ••••••') : '-'}
-                  </Typography>
-                </Box>
-              </Stack>
-              <Box sx={{ flexGrow: 1, minWidth: 0, borderLeft: { md: 1 }, borderTop: { xs: 1, md: 0 }, borderColor: 'divider', pl: { md: 3 }, pt: { xs: 2, md: 0 } }}>
+            <Grid container spacing={1.5} sx={{ mb: 2 }}>
+              <Grid item xs={6} md={3}>
+                <StatCard
+                  label="Portfolio"
+                  period={periodLabel}
+                  value={portfolioDelta !== undefined ? (moneyVisible ? `Rp ${signedNumber(portfolioDelta)}` : 'Rp ••••••') : '-'}
+                  detail={portfolioDeltaPercentage !== undefined ? signedPercentage(portfolioDeltaPercentage) : undefined}
+                  color={changeColor(portfolioDelta)}
+                />
+              </Grid>
+              <Grid item xs={6} md={3}>
+                <StatCard
+                  label="Index"
+                  period={periodLabel}
+                  value={isOverall ? notApplicable : jkseDelta !== undefined ? signedNumber(jkseDelta) : '-'}
+                  detail={isOverall ? 'Pick a period to compare' : jkseDeltaPercentage !== undefined ? signedPercentage(jkseDeltaPercentage) : undefined}
+                  color={changeColor(jkseDelta)}
+                />
+              </Grid>
+              <Grid item xs={6} md={3}>
+                <StatCard
+                  label="vs Index"
+                  period={periodLabel}
+                  value={isOverall ? notApplicable : gap !== undefined ? signedPercentage(gap) : '-'}
+                  detail={isOverall ? 'Pick a period to compare' : gap === undefined ? undefined : gap > 0 ? 'ahead of index' : gap < 0 ? 'behind index' : 'in line with index'}
+                  color={changeColor(gap)}
+                />
+              </Grid>
+              <Grid item xs={6} md={3}>
+                <StatCard
+                  label="Cash"
+                  value={moneyVisible ? `Rp ${remainingMoney.toLocaleString()}` : 'Rp ••••••'}
+                  detail={invested !== undefined ? `${invested.toFixed(0)}% invested` : undefined}
+                >
+                  {invested !== undefined && (
+                    <LinearProgress variant="determinate" value={invested} aria-label="Invested share of the stock pool" sx={{ mt: 0.5, height: 6, borderRadius: 3 }} />
+                  )}
+                </StatCard>
+              </Grid>
+            </Grid>
+            {missingBuyDate > 0 && (
+              <Alert severity="info" sx={{ mb: 2 }}>
+                {missingBuyDate} owned {missingBuyDate === 1 ? 'stock has' : 'stocks have'} no buy date, so the period numbers count {missingBuyDate === 1 ? 'it' : 'them'} for the whole period.
+              </Alert>
+            )}
+            {/* Overall is since-buy and 1D has too few points, so neither shows a chart. */}
+            {!isOverall && period !== '1d' && (
+              <Box sx={{ mb: 2 }}>
                 <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>Progression</Typography>
-                {progression.length > 0 ? (
-                  <ResponsiveContainer width="100%" height={220}>
-                    <LineChart data={progression} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-                      <CartesianGrid horizontal={false} vertical stroke="rgba(128,128,128,0.16)" />
-                      <XAxis dataKey="date" axisLine={{ stroke: 'rgba(128,128,128,0.28)' }} tickLine={{ stroke: 'rgba(128,128,128,0.22)' }} tickFormatter={(date) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} minTickGap={32} />
-                      <YAxis tickFormatter={(value) => `${value.toFixed(0)}%`} width={46} />
-                      <Tooltip labelFormatter={(date) => new Date(`${date}T00:00:00`).toLocaleDateString()} formatter={(value: number) => `${value.toFixed(2)}%`} />
-                      <Legend />
-                      <Line type="monotone" dataKey="index" name="Index" stroke="rgba(144, 164, 174, 0.8)" strokeWidth={2} strokeDasharray="6 5" dot={false} />
-                      <Line type="monotone" dataKey="portfolio" name="Portfolio" stroke="#66bb6a" strokeWidth={2} dot={false} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <Typography color="text.secondary" variant="body2">Price progression will appear after prices are available.</Typography>
-                )}
+                <PortfolioChart data={progression} />
               </Box>
-            </Stack>
+            )}
             <Stock
               title="Portfolio"
               showTitle={false}
               rows={portfolio}
               showOwnedColumns={true}
-              performance={tablePeriod === 'all' ? undefined : tableSummary?.positions}
+              performance={isOverall ? undefined : summary?.positions}
               maskMoney={!moneyVisible}
               createHandler={() => openCreate({ name: '', status: true } as WalletStock)}
               editHandler={openEdit}

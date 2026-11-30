@@ -104,12 +104,13 @@ describe('WalletStockModal', () => {
     fill('fair_price', '200')
     fill('buy_price', '90')
     fill('lot', '3')
+    fill('buy_date', '2026-03-14')
     submit()
 
     await waitFor(() =>
       expect(mockedApi.post).toHaveBeenCalledWith(
         '/api/stock/create',
-        expect.objectContaining({ name: 'BBCA', status: true, buy_price: 90, lot: 3 })
+        expect.objectContaining({ name: 'BBCA', status: true, buy_price: 90, lot: 3, buy_date: '2026-03-14' })
       )
     )
   })
@@ -124,8 +125,24 @@ describe('WalletStockModal', () => {
     submit()
 
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('Buy Price and Lot are required')
+      expect(screen.getByRole('alert')).toHaveTextContent('Buy Price, Lot and Buy Date are required')
     )
+    expect(mockedApi.post).not.toHaveBeenCalled()
+  })
+
+  it('rejects an owned stock with a buy date in the future', async () => {
+    render(
+      <WalletStockModal {...baseProps} mode="create" stock={{ name: '', status: true } as WalletStock} />
+    )
+    fill('name', 'BBCA')
+    fill('best_price', '100')
+    fill('fair_price', '200')
+    fill('buy_price', '90')
+    fill('lot', '3')
+    fill('buy_date', '2999-01-01')
+    submit()
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('cannot be in the future'))
     expect(mockedApi.post).not.toHaveBeenCalled()
   })
 
