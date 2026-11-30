@@ -4,7 +4,8 @@ import { AppBar } from '../components/AppBar.tsx';
 import { AppAlert } from '../components/AppAlert.tsx';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { FormEvent } from 'react';
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
+import { Logo } from "../components/Logo.tsx";
 import { api } from "../utils/api.ts";
 import axios from "axios";
 import { Paper, Avatar, Button, ThemeProvider, Box, Toolbar, Typography, TextField } from "@mui/material";
@@ -42,9 +43,9 @@ export const WalletLogin = () => {
           <CssBaseline />
           <AppBar position="fixed">
             <Toolbar sx={{ pr: { xs: 2, sm: 3 }, pt: 'env(safe-area-inset-top)' }}>
-              <Typography component="h1" variant="h6" color="inherit" noWrap sx={{ flexGrow: 1 }}>
-                Seanmcwallet
-              </Typography>
+              <Box component={Link} to="/" aria-label="Home" sx={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, textDecoration: 'none' }}>
+                <Logo size="small" />
+              </Box>
             </Toolbar>
           </AppBar>
 
