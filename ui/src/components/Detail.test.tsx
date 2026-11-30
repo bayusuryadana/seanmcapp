@@ -24,6 +24,29 @@ describe('Detail', () => {
     expect(h.applyTemplateHandler).toHaveBeenCalledTimes(1)
   })
 
+  it('splits rows by currency, SGD first, with a balance under each table', () => {
+    const mixed: WalletDetail[] = [
+      { id: 2, date: 202406, name: 'Nasi', category: 'Daily', currency: 'IDR', amount: -20000, done: false, account: 'BCA' },
+      rows[0],
+    ]
+    render(<Detail date="202406" rows={mixed} planned={planned} {...handlers()} />)
+
+    const tables = screen.getAllByRole('table')
+    expect(tables).toHaveLength(2)
+    expect(within(tables[0]).getByText('Coffee')).toBeInTheDocument()
+    expect(within(tables[0]).queryByText('Nasi')).not.toBeInTheDocument()
+    expect(within(tables[1]).getByText('Nasi')).toBeInTheDocument()
+    expect(screen.getByText('S$ 100')).toBeInTheDocument()
+    expect(screen.getByText('Rp. 200')).toBeInTheDocument()
+    expect(screen.getAllByLabelText('add wallet detail')).toHaveLength(1)
+  })
+
+  it('shows a placeholder for an empty currency section', () => {
+    render(<Detail date="202406" rows={rows} planned={planned} {...handlers()} />)
+    expect(screen.getByText('No IDR entries')).toBeInTheDocument()
+    expect(screen.queryByText('No SGD entries')).not.toBeInTheDocument()
+  })
+
   it('shows the month title and the rows', () => {
     render(<Detail date="202406" rows={rows} planned={planned} {...handlers()} />)
     expect(screen.getByRole('button', { name: 'June 2024' })).toBeInTheDocument()

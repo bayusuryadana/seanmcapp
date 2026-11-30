@@ -24,7 +24,61 @@ interface DetailProps {
   applyTemplateHandler: () => void
 }
 
+interface CurrencyTableProps {
+  currency: 'SGD' | 'IDR'
+  rows: WalletDetail[]
+  balance: string
+  editHandler: (row: WalletDetail) => void
+  deleteHandler: (row: WalletDetail) => void
+  // Only the first table shows the add button; the modal lets you pick the currency.
+  createHandler?: () => void
+}
+
+const CurrencyTable = (props: CurrencyTableProps) => (
+  <Fragment>
+    <Typography variant="subtitle2" sx={{ mt: 2, px: 1, fontWeight: 'bold' }}>{props.currency}</Typography>
+    <TableContainer sx={tableContainerStyle}>
+      <Table size="small" sx={compactTableStyle}>
+        <TableHead>
+          <TableRow>
+            <TableCell>Name</TableCell>
+            <TableCell>Category</TableCell>
+            <TableCell align="right">Amount</TableCell>
+            <TableCell align="right">
+              {props.createHandler && (
+                <IconButton color='primary' size='small' aria-label="add wallet detail" onClick={props.createHandler}><AddIcon /></IconButton>
+              )}
+            </TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {props.rows.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={4}>
+                <Typography variant="body2" color="text.secondary">No {props.currency} entries</Typography>
+              </TableCell>
+            </TableRow>
+          )}
+          {props.rows.map((row) => (
+            <TableRow key={row.id}>
+              <TableCell><CellTypography done={row.done}>{row.name}</CellTypography></TableCell>
+              <TableCell><CellTypography done={row.done}>{row.category}</CellTypography></TableCell>
+              <TableCell align="right"><CellTypography done={row.done}>{row.amount.toLocaleString()}</CellTypography></TableCell>
+              <RowActions onEdit={() => props.editHandler(row)} onDelete={() => props.deleteHandler(row)} />
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+    <Typography sx={{ p: 2, fontSize: { xs: "0.75rem", sm: "0.875rem" } }}>
+      Cash balance end of month: <b>{props.balance}</b>
+    </Typography>
+  </Fragment>
+)
+
 export const Detail = (props: DetailProps) => {
+  const sgdRows = props.rows.filter((row) => row.currency === 'SGD')
+  const idrRows = props.rows.filter((row) => row.currency === 'IDR')
 
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
   const { alert, showError, clearAlert } = useAlert()
@@ -103,33 +157,21 @@ export const Detail = (props: DetailProps) => {
           </Tooltip>
         </Grid>
       </Grid>
-      <TableContainer sx={tableContainerStyle}>
-        <Table size="small" sx={compactTableStyle}>
-          <TableHead>
-            <TableRow>
-              <TableCell>Name</TableCell>
-              <TableCell>Category</TableCell>
-              <TableCell>Currency</TableCell>
-              <TableCell align="right">Amount</TableCell>
-              <TableCell align="right"><IconButton color='primary' size='small' aria-label="add wallet detail" onClick={props.createHandler}><AddIcon /></IconButton></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {props.rows.map((row) => (
-              <TableRow key={row.id}>
-                <TableCell><CellTypography done={row.done}>{row.name}</CellTypography></TableCell>
-                <TableCell><CellTypography done={row.done}>{row.category}</CellTypography></TableCell>
-                <TableCell><CellTypography done={row.done}>{row.currency}</CellTypography></TableCell>
-                <TableCell align="right"><CellTypography done={row.done}>{row.amount.toLocaleString()}</CellTypography></TableCell>
-                <RowActions onEdit={() => props.editHandler(row)} onDelete={() => props.deleteHandler(row)} />
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
-      <Typography sx={{ p: 2, fontSize: { xs: "0.75rem", sm: "0.875rem" }, }}>
-        Cash balance end of month | SGD: <b>S$ {props.planned.sgd.toLocaleString()}</b> | IDR: <b>Rp. {props.planned.idr.toLocaleString()}</b>
-      </Typography>
+      <CurrencyTable
+        currency="SGD"
+        rows={sgdRows}
+        balance={`S$ ${props.planned.sgd.toLocaleString()}`}
+        editHandler={props.editHandler}
+        deleteHandler={props.deleteHandler}
+        createHandler={props.createHandler}
+      />
+      <CurrencyTable
+        currency="IDR"
+        rows={idrRows}
+        balance={`Rp. ${props.planned.idr.toLocaleString()}`}
+        editHandler={props.editHandler}
+        deleteHandler={props.deleteHandler}
+      />
     </Fragment>
   );
 }
