@@ -67,6 +67,7 @@ func InitRouter(mainServices MainServices, walletSettings util.WalletSettings) *
 
 			wallet.POST("/create", authMiddleware(walletSettings), handleJSON(mainServices.WalletService.Create))
 			wallet.POST("/update", authMiddleware(walletSettings), handleJSON(mainServices.WalletService.Update))
+			wallet.POST("/template/apply", authMiddleware(walletSettings), handleJSON(mainServices.WalletTemplateService.Apply))
 
 			wallet.DELETE("/delete/:id", authMiddleware(walletSettings), func(c *gin.Context) {
 				idStr := c.Param("id")
@@ -99,6 +100,9 @@ func InitRouter(mainServices MainServices, walletSettings util.WalletSettings) *
 
 			stock.POST("/create", authMiddleware(walletSettings), handleJSON(mainServices.StockService.Create))
 			stock.POST("/update", authMiddleware(walletSettings), handleJSON(mainServices.StockService.Update))
+
+			stock.POST("/import/preview", authMiddleware(walletSettings), importPreviewHandler(mainServices.StockService.PreviewImport))
+			stock.POST("/import/apply", authMiddleware(walletSettings), handleJSON(mainServices.StockService.ApplyImport))
 
 			stock.DELETE("/delete/:id", authMiddleware(walletSettings), func(c *gin.Context) {
 				name := c.Param("id")

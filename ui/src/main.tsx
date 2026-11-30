@@ -8,6 +8,7 @@ import { UserProvider } from './UserContext'
 import { StrictMode } from 'react'
 import { WalletDashboard } from './pages/WalletDashboard'
 import { StockDashboard } from './pages/StockDashboard'
+import { Resume } from './pages/Resume'
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -21,6 +22,10 @@ const router = createBrowserRouter([
   {
     path: "/",
     element: <Home />
+  },
+  {
+    path: "/resume",
+    element: <Resume />
   },
   {
     path: "/wallet/login",

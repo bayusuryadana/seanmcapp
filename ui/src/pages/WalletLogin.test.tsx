@@ -57,6 +57,9 @@ describe('WalletLogin', () => {
     renderLogin('already-a-token')
     expect(screen.getByText('wallet home')).toBeInTheDocument()
   })
+
+  it('shows the logo linking back to the launcher', () => {
+    renderLogin(null)
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
+  })
 })
-
-

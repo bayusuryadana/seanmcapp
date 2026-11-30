@@ -42,6 +42,22 @@ export type WalletDetail = {
   account: string;
 }
 
+export type ApplyTemplateResult = {
+  inserted: number;
+  skipped: number;
+}
+
+export type StockSignal =
+  | 'time_to_sell'
+  | 'consider_sell_or_double_down'
+  | 'consider_double_down'
+  | 'good_price_to_add'
+  | 'near_target'
+  | 'hold'
+  | 'buy_zone'
+  | 'watch'
+  | 'no_price';
+
 export type WalletStock = {
   name: string;
   best_price?: number;
@@ -50,6 +66,10 @@ export type WalletStock = {
   status: boolean;
   buy_price?: number;
   lot?: number;
+  buy_date?: string; // YYYY-MM-DD, first purchase date
+  signal?: StockSignal;
+  // Owned stock that is missing from the latest EIP edition (set by the import).
+  consider_sell?: boolean;
 }
 
 export type DashboardPerformance = {
@@ -61,10 +81,38 @@ export type StockSummary = {
   jkse: DashboardPerformance;
   portfolio: DashboardPerformance;
   positions: Record<string, DashboardPerformance>;
+  // Index return over the same holding windows as the portfolio (weighted by position size).
+  benchmark?: DashboardPerformance;
 }
 
 export type StockProgressPoint = {
   date: string;
   index: number;
   portfolio: number;
+}
+
+export type ImportAction = 'update' | 'update_fair' | 'insert' | 'consider_sell' | 'remove'
+
+export type ImportRow = {
+  name: string;
+  action: ImportAction;
+  owned: boolean;
+  rating?: string;
+  old_best: number;
+  new_best: number;
+  old_fair: number;
+  new_fair: number;
+  warning?: string;
+}
+
+export type ImportPreview = {
+  rows: ImportRow[];
+  skipped: number;
+}
+
+export type ImportResult = {
+  inserted: number;
+  updated: number;
+  removed: number;
+  flagged: number;
 }

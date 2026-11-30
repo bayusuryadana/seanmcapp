@@ -1,4 +1,5 @@
 import {
+  yearMonthShort,
   currentYearMonth,
   formatYearMonth,
   isValidYearMonth,
@@ -36,3 +37,10 @@ describe('date utils', () => {
   })
 })
 
+
+describe('yearMonthShort', () => {
+  it('returns the three letter month', () => {
+    expect(yearMonthShort(202410)).toBe('Oct')
+    expect(yearMonthShort('202401')).toBe('Jan')
+  })
+})

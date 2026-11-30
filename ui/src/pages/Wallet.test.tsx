@@ -22,7 +22,7 @@ function renderWallet(userContext: string | null) {
 describe('Wallet layout', () => {
   it('renders the app bar and outlet when authenticated', () => {
     renderWallet('a-token')
-    expect(screen.getByText('Seanmcwallet')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Home' })).toBeInTheDocument()
     expect(screen.getByText('dashboard content')).toBeInTheDocument()
   })
 

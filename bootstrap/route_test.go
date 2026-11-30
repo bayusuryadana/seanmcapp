@@ -1,7 +1,9 @@
 package bootstrap
 
 import (
+	"bytes"
 	"errors"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"seanmcapp/external"
@@ -166,4 +168,60 @@ func TestServeIndexMissingFile(t *testing.T) {
 	c, _ := gin.CreateTestContext(w)
 	serveIndex(c)
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
+}
+
+func uploadRequest(t *testing.T, field string, content []byte) *http.Request {
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	if field != "" {
+		part, err := mw.CreateFormFile(field, "edition.pdf")
+		require.NoError(t, err)
+		_, err = part.Write(content)
+		require.NoError(t, err)
+	}
+	require.NoError(t, mw.Close())
+	req := httptest.NewRequest(http.MethodPost, "/import", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	return req
+}
+
+func TestImportPreviewHandler(t *testing.T) {
+	var got []byte
+	r := gin.New()
+	r.POST("/import", importPreviewHandler(func(data []byte) (string, error) {
+		got = data
+		return "previewed", nil
+	}))
+
+	t.Run("passes the uploaded bytes to the service", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, uploadRequest(t, "file", []byte("%PDF-1.4 data")))
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.Contains(t, w.Body.String(), "previewed")
+		assert.Equal(t, "%PDF-1.4 data", string(got))
+	})
+
+	t.Run("rejects a request without a file", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, uploadRequest(t, "", nil))
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, w.Body.String(), "Upload a PDF file")
+	})
+
+	t.Run("rejects a file in the wrong field", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, uploadRequest(t, "other", []byte("x")))
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+	})
+
+	t.Run("maps service validation errors to 400", func(t *testing.T) {
+		bad := gin.New()
+		bad.POST("/import", importPreviewHandler(func([]byte) (string, error) {
+			return "", service.ValidationError{Message: "File is not a PDF"}
+		}))
+		w := httptest.NewRecorder()
+		bad.ServeHTTP(w, uploadRequest(t, "file", []byte("x")))
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, w.Body.String(), "File is not a PDF")
+	})
 }

@@ -29,11 +29,19 @@ func (c *priceCache) get(symbol string) []external.HistoricalPrice {
 }
 
 func (c *priceCache) prices(symbol, period string) (float64, float64, error) {
+	latest, baseline, _, err := c.pricesSince(symbol, period, nil)
+	return latest, baseline, err
+}
+
+// pricesSince returns the latest price, the baseline price and the baseline date for a period.
+// When since (a buy date) is later than the period start, the baseline moves to the first
+// trading day on or after since, so a stock is only measured over the time it was held.
+func (c *priceCache) pricesSince(symbol, period string, since *time.Time) (float64, float64, time.Time, error) {
 	c.mu.RLock()
 	history := c.history[symbol]
 	c.mu.RUnlock()
 	if len(history) < 2 {
-		return 0, 0, errors.New("price history is not available yet")
+		return 0, 0, time.Time{}, errors.New("price history is not available yet")
 	}
 	latest := history[len(history)-1].Close
 	var index int
@@ -57,10 +65,38 @@ func (c *priceCache) prices(symbol, period string) (float64, float64, error) {
 			}
 		}
 	default:
-		return 0, 0, errors.New("invalid period")
+		return 0, 0, time.Time{}, errors.New("invalid period")
 	}
 	if index < 0 {
-		return 0, 0, errors.New("not enough price history")
+		return 0, 0, time.Time{}, errors.New("not enough price history")
 	}
-	return latest, history[index].Close, nil
+	if since != nil && dayKey(history[index].Date) < dayKey(*since) {
+		index = len(history) - 1 // bought after every cached day: nothing has moved yet
+		for i := range history {
+			if dayKey(history[i].Date) >= dayKey(*since) {
+				index = i
+				break
+			}
+		}
+	}
+	return latest, history[index].Close, history[index].Date, nil
+}
+
+// priceAt returns the close of the last trading day on or before the given day.
+func (c *priceCache) priceAt(symbol string, at time.Time) (float64, bool) {
+	return priceAtOrBefore(c.get(symbol), at)
+}
+
+func priceAtOrBefore(history []external.HistoricalPrice, at time.Time) (float64, bool) {
+	for i := len(history) - 1; i >= 0; i-- {
+		if dayKey(history[i].Date) <= dayKey(at) {
+			return history[i].Close, true
+		}
+	}
+	return 0, false
+}
+
+// dayKey compares dates by calendar day, ignoring time of day and zone differences.
+func dayKey(t time.Time) string {
+	return t.Format("2006-01-02")
 }

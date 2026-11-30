@@ -100,6 +100,14 @@ describe('WalletModal', () => {
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to delete!'))
   })
+
+  it('offers Delete in edit mode only', async () => {
+    const onRequestDelete = jest.fn()
+    const { rerender } = render(<WalletModal {...baseProps} mode="edit" detail={existing} onRequestDelete={onRequestDelete} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(onRequestDelete).toHaveBeenCalledTimes(1)
+
+    rerender(<WalletModal {...baseProps} mode="create" detail={null} onRequestDelete={onRequestDelete} />)
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+  })
 })
-
-

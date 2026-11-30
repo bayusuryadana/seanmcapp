@@ -24,3 +24,7 @@ export const yearMonthTitle = (yearMonth: string): string => {
 
 export const isValidYearMonth = (value: string): boolean => /^\d{6}$/.test(value)
 
+
+// Short month label ("Oct") for a `YYYYMM` value, used on chart axes.
+export const yearMonthShort = (yearMonth: string | number): string =>
+  (MONTH_NAMES[Number(String(yearMonth).slice(4, 6)) - 1] ?? "").slice(0, 3)
