@@ -135,8 +135,12 @@ describe('StockDashboard', () => {
     render(<StockDashboard />)
     await screen.findByText('BBCA')
 
-    await userEvent.click(screen.getAllByLabelText('edit')[0])
+    await userEvent.click(screen.getByText('BBCA'))
     expect(await screen.findByRole('heading', { name: 'Edit Stock' })).toBeInTheDocument()
+
+    // Delete is inside the edit dialog and leads to the confirmation.
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText(/Are you sure you want to delete/)).toBeInTheDocument()
   })
 
   it('shows an alert when getAll fails', async () => {

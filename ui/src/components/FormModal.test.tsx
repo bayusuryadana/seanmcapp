@@ -41,5 +41,22 @@ describe('FormModal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }))
     expect(onSubmit).toHaveBeenCalledTimes(1)
   })
-})
 
+  it('shows a Delete button only when onDelete is given', async () => {
+    const onDelete = jest.fn()
+    const { rerender } = render(<FormModal {...baseProps}><input aria-label="field" /></FormModal>)
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+
+    rerender(<FormModal {...baseProps} onDelete={onDelete}><input aria-label="field" /></FormModal>)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(onDelete).toHaveBeenCalledTimes(1)
+    expect(baseProps.onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('closes with the X button', async () => {
+    const onClose = jest.fn()
+    render(<FormModal {...baseProps} onClose={onClose}><input aria-label="field" /></FormModal>)
+    await userEvent.click(screen.getByRole('button', { name: 'close' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})

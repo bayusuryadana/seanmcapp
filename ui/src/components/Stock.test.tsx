@@ -18,7 +18,6 @@ const bodyRows = () => screen.getAllByRole('row').slice(1)
 describe('Stock', () => {
   const handlers = () => ({
     editHandler: jest.fn(),
-    deleteHandler: jest.fn(),
     createHandler: jest.fn(),
   })
 
@@ -29,7 +28,8 @@ describe('Stock', () => {
     expect(screen.getByText('BBCA')).toBeInTheDocument()
     // total bought = 100 * 2 * 100 = 20,000; P/L = (110 - 100) * 2 * 100 = +2,000 (+10%)
     expect(screen.getByText('Bought Rp 20,000')).toBeInTheDocument()
-    expect(screen.getByText('Rp +2,000 (10.00%)')).toBeInTheDocument()
+    expect(screen.getByText('+10%')).toBeInTheDocument()
+    expect(screen.getByText('Rp +2,000')).toBeInTheDocument()
     expect(screen.queryByText(/lot/i)).not.toBeInTheDocument()
   })
 
@@ -37,7 +37,8 @@ describe('Stock', () => {
     render(
       <Stock title="Portfolio" rows={[owned]} showOwnedColumns performance={{ BBCA: { delta: -500, percentage: -2.5 } }} {...handlers()} />
     )
-    expect(screen.getByText('Rp -500 (-2.50%)')).toBeInTheDocument()
+    expect(screen.getByText('-2.5%')).toBeInTheDocument()
+    expect(screen.getByText('Rp -500')).toBeInTheDocument()
   })
 
   it('shows distance to best for the wishlist and drops owned columns', () => {
@@ -101,18 +102,30 @@ describe('Stock', () => {
     expect(bodyRows().map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['NEAR', 'FAR', 'NOPRICE'])
   })
 
-  it('wires up create/edit/delete handlers', async () => {
+  it('creates from the Add button and edits by clicking a row', async () => {
     const h = handlers()
     render(<Stock title="Portfolio" rows={[owned]} showOwnedColumns {...h} />)
 
-    await userEvent.click(screen.getByTestId('AddIcon'))
+    await userEvent.click(screen.getByRole('button', { name: /Add/ }))
     expect(h.createHandler).toHaveBeenCalled()
 
-    await userEvent.click(screen.getByLabelText('edit'))
+    await userEvent.click(bodyRows()[0])
     expect(h.editHandler).toHaveBeenCalledWith(owned)
+  })
 
-    await userEvent.click(screen.getByLabelText('delete'))
-    expect(h.deleteHandler).toHaveBeenCalledWith(owned)
+  it('opens a row from the keyboard', async () => {
+    const h = handlers()
+    render(<Stock title="Portfolio" rows={[owned]} showOwnedColumns {...h} />)
+
+    bodyRows()[0].focus()
+    await userEvent.keyboard('{Enter}')
+    expect(h.editHandler).toHaveBeenCalledWith(owned)
+  })
+
+  it('has no edit or delete icons', () => {
+    render(<Stock title="Portfolio" rows={[owned]} showOwnedColumns {...handlers()} />)
+    expect(screen.queryByLabelText('edit')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('delete')).not.toBeInTheDocument()
   })
 
   it('renders P/L for loss, break-even and missing price', () => {
@@ -123,8 +136,10 @@ describe('Stock', () => {
     ]
     render(<Stock title="Portfolio" rows={rows} showOwnedColumns {...handlers()} />)
 
-    expect(screen.getByText('Rp -1,000 (-10.00%)')).toBeInTheDocument()
-    expect(screen.getByText('Rp 0 (0.00%)')).toBeInTheDocument()
+    expect(screen.getByText('-10%')).toBeInTheDocument()
+    expect(screen.getByText('Rp -1,000')).toBeInTheDocument()
+    expect(screen.getByText('0%')).toBeInTheDocument()
+    expect(screen.getByText('Rp 0')).toBeInTheDocument()
     expect(screen.getAllByText('-').length).toBeGreaterThan(0)
   })
 
@@ -132,7 +147,8 @@ describe('Stock', () => {
     render(<Stock title="Portfolio" rows={[owned]} showOwnedColumns maskMoney {...handlers()} />)
 
     expect(screen.getByText('Bought Rp ••••••')).toBeInTheDocument()
-    expect(screen.getByText('Rp •••••• (10.00%)')).toBeInTheDocument()
+    expect(screen.getByText('+10%')).toBeInTheDocument()
+    expect(screen.getByText('Rp ••••••')).toBeInTheDocument()
     expect(screen.queryByText(/20,000/)).not.toBeInTheDocument()
   })
 

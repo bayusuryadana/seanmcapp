@@ -1,18 +1,18 @@
 import { Fragment, useState } from "react";
-import { Chip, Grid, IconButton, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Tooltip, Typography } from "@mui/material";
 import { Title } from "./Title.tsx";
-import { RowActions } from "./RowActions.tsx";
 import { PriceRangeBar } from "./PriceRangeBar.tsx";
 import { StatusChip } from "./StatusChip.tsx";
 import AddIcon from "@mui/icons-material/Add";
 import { DashboardPerformance, WalletStock } from "../utils/model.ts";
 import { compactTableStyle, tableContainerStyle } from "../utils/constant.ts";
+import { clickableRow } from "../utils/table.ts";
+import { Theme } from "@mui/material/styles";
 
 interface StockProps {
   title: string
   rows: WalletStock[]
   editHandler: (row: WalletStock) => void
-  deleteHandler: (row: WalletStock) => void
   createHandler: () => void
   showOwnedColumns?: boolean
   showTitle?: boolean
@@ -63,6 +63,13 @@ const getProfitLossColor = (value: number | undefined) => {
   return 'warning.main'
 }
 
+// Resolves a palette path such as 'success.main' to a CSS color (for box-shadow, which sx does not resolve).
+const resolveColor = (theme: Theme, path: string) => {
+  const [group, shade] = path.split('.')
+  const entry = (theme.palette as unknown as Record<string, Record<string, string> | undefined>)[group]
+  return entry?.[shade] ?? path
+}
+
 const signed = (value: number) => `${value > 0 ? '+' : ''}${value.toLocaleString()}`
 
 export const Stock = (props: StockProps) => {
@@ -109,19 +116,31 @@ export const Stock = (props: StockProps) => {
     const percentage = periodPerformance?.percentage ?? getProfitLossPercentage(row)
     const amount = periodPerformance?.delta ?? getProfitLossAmount(row)
     const amountText = props.maskMoney ? `Rp ${MASK}` : amount === undefined ? undefined : `Rp ${signed(amount)}`
-    const percentageText = percentage === undefined ? undefined : `${percentage.toFixed(2)}%`
-    const profitLoss = amountText && percentageText ? `${amountText} (${percentageText})` : amountText ?? percentageText ?? '-'
+    const percentageText = percentage === undefined ? undefined : `${signed(Number(percentage.toFixed(2)))}%`
+    const color = getProfitLossColor(percentage ?? amount)
 
     return (
       <TableCell sx={{ whiteSpace: 'nowrap' }}>
-        <Typography variant="body2" sx={{ fontSize: 'inherit' }}>
-          Bought {totalBought === undefined ? '-' : props.maskMoney ? `Rp ${MASK}` : `Rp ${totalBought.toLocaleString()}`}
+        <Typography sx={{ fontSize: { xs: '0.9rem', sm: '1.05rem' }, fontWeight: 700, lineHeight: 1.2, color }}>
+          {percentageText ?? amountText ?? '-'}
         </Typography>
-        <Typography variant="body2" sx={{ fontSize: 'inherit', color: getProfitLossColor(amount ?? percentage), fontWeight: 600 }}>
-          {profitLoss}
+        {percentageText && amountText && (
+          <Typography variant="body2" sx={{ fontSize: 'inherit', color }}>{amountText}</Typography>
+        )}
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.3 }}>
+          Bought {totalBought === undefined ? '-' : props.maskMoney ? `Rp ${MASK}` : `Rp ${totalBought.toLocaleString()}`}
         </Typography>
       </TableCell>
     )
+  }
+
+  // Thin colored edge on the left of a row: P/L for owned stocks, buy zone for the wishlist.
+  const accentColor = (row: WalletStock) => {
+    if (!showOwnedColumns) {
+      return row.signal === 'buy_zone' ? 'success.main' : 'transparent'
+    }
+    const percentage = props.performance?.[row.name]?.percentage ?? getProfitLossPercentage(row)
+    return percentage === undefined ? 'transparent' : getProfitLossColor(percentage)
   }
 
   const renderDistance = (row: WalletStock) => {
@@ -137,11 +156,10 @@ export const Stock = (props: StockProps) => {
 
   return (
     <Fragment>
-      {showTitle && (
-        <Grid container>
-          <Grid item><Title>{props.title}</Title></Grid>
-        </Grid>
-      )}
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: showTitle ? 'space-between' : 'flex-end', mb: 1 }}>
+        {showTitle && <Title>{props.title}</Title>}
+        <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={props.createHandler}>Add</Button>
+      </Box>
       <TableContainer sx={tableContainerStyle}>
         <Table size="small" sx={compactTableStyle}>
           <TableHead>
@@ -149,24 +167,24 @@ export const Stock = (props: StockProps) => {
               {header('Name', 'name')}
               {header('Price range', 'range')}
               {showOwnedColumns ? header('Position', 'position') : <TableCell>Distance to best</TableCell>}
-              <TableCell align="right"><IconButton color="primary" size="small" aria-label="add stock" onClick={props.createHandler}><AddIcon /></IconButton></TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {rows.map((row) => (
-              <TableRow key={row.name}>
-                <TableCell>
-                  <Typography variant="body2" sx={{ fontSize: 'inherit', fontWeight: 600 }}>{row.name}</Typography>
-                  <StatusChip signal={row.signal} />
-                  {row.consider_sell && (
-                    <Tooltip title="Not in the latest EIP edition">
-                      <Chip size="small" color="warning" variant="outlined" label="Consider to sell" sx={{ mt: 0.5, height: 20, fontSize: '0.7rem' }} />
-                    </Tooltip>
-                  )}
+              <TableRow key={row.name} {...clickableRow(() => props.editHandler(row))}>
+                <TableCell sx={{ boxShadow: (theme) => `inset 3px 0 0 ${resolveColor(theme, accentColor(row))}` }}>
+                  <Typography sx={{ fontSize: { xs: '0.85rem', sm: '1rem' }, fontWeight: 700, lineHeight: 1.2 }}>{row.name}</Typography>
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
+                    <StatusChip signal={row.signal} />
+                    {row.consider_sell && (
+                      <Tooltip title="Not in the latest EIP edition">
+                        <Chip size="small" color="warning" variant="outlined" label="Consider to sell" sx={{ height: 20, fontSize: '0.65rem' }} />
+                      </Tooltip>
+                    )}
+                  </Box>
                 </TableCell>
                 <TableCell><PriceRangeBar best={row.best_price} fair={row.fair_price} current={row.current_price} /></TableCell>
                 {showOwnedColumns ? renderPosition(row) : <TableCell sx={{ whiteSpace: 'nowrap' }}>{renderDistance(row)}</TableCell>}
-                <RowActions onEdit={() => props.editHandler(row)} onDelete={() => props.deleteHandler(row)} />
               </TableRow>
             ))}
           </TableBody>

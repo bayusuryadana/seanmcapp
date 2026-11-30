@@ -219,7 +219,6 @@ export const StockDashboard = () => {
               maskMoney={!moneyVisible}
               createHandler={() => openCreate({ name: '', status: true } as WalletStock)}
               editHandler={openEdit}
-              deleteHandler={openDelete}
             />
           </Paper>
           <Paper sx={dashboardPaperStyle}>
@@ -231,7 +230,6 @@ export const StockDashboard = () => {
               showOwnedColumns={false}
               createHandler={() => openCreate({ name: '', status: false } as WalletStock)}
               editHandler={openEdit}
-              deleteHandler={openDelete}
             />
           </Paper>
         </Stack>
@@ -247,6 +245,7 @@ export const StockDashboard = () => {
         stock={modal?.item ?? null}
         onClose={close}
         onSuccess={onSuccess}
+        onRequestDelete={() => modal?.item && openDelete(modal.item)}
       />
     </>
   )

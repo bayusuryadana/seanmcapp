@@ -164,6 +164,15 @@ describe('WalletStockModal', () => {
       )
     )
   })
+
+  it('offers Delete in edit mode only', async () => {
+    const onRequestDelete = jest.fn()
+    const stock = { name: 'BBCA', best_price: 100, fair_price: 200, status: false } as WalletStock
+    const { rerender } = render(<WalletStockModal {...baseProps} mode="edit" stock={stock} onRequestDelete={onRequestDelete} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(onRequestDelete).toHaveBeenCalledTimes(1)
+
+    rerender(<WalletStockModal {...baseProps} mode="create" stock={stock} onRequestDelete={onRequestDelete} />)
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+  })
 })
-
-

@@ -26,11 +26,25 @@ describe('WalletAppBar', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/wallet/stock')
   })
 
-  it('calls logoutHandler when the logout icon is clicked', async () => {
+  it('links the logo to the launcher', () => {
+    renderBar()
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
+  })
+
+  it('marks the current tab', () => {
+    render(
+      <MemoryRouter initialEntries={['/wallet/stock']}>
+        <WalletAppBar logoutHandler={jest.fn()} />
+      </MemoryRouter>
+    )
+    expect(screen.getByRole('button', { name: 'Stock' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('calls logoutHandler when Log out is clicked', async () => {
     const logout = jest.fn()
     renderBar(logout)
-    // The logout button is the icon-only button (no accessible text label).
-    await userEvent.click(screen.getByTestId('LogoutIcon'))
+    await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
     expect(logout).toHaveBeenCalledTimes(1)
   })
 })

@@ -13,6 +13,8 @@ interface WalletModalProps {
   date: string
   onClose: () => void
   onSuccess: () => void
+  // Switches an edit to the delete confirmation.
+  onRequestDelete?: () => void
 }
 
 const CATEGORIES = [
@@ -156,6 +158,7 @@ export const WalletModal = (props: WalletModalProps) => {
       submitLabel={isDelete ? 'Delete' : 'Submit'}
       onClose={props.onClose}
       onSubmit={handleSubmit}
+      onDelete={props.mode === 'edit' ? props.onRequestDelete : undefined}
     >
       {isDelete ? <AppAlert alert={alert} sx={{ mb: 1 }} /> : renderForm()}
     </FormModal>

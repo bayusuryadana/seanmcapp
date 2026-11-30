@@ -1,5 +1,6 @@
 import { Box, Tooltip, Typography } from "@mui/material"
 import { PriceZone, getPriceZone } from "../utils/stock.ts"
+import { barTrackColor } from "../utils/constant.ts"
 
 interface PriceRangeBarProps {
   best?: number
@@ -36,18 +37,18 @@ export const PriceRangeBar = ({ best, fair, current }: PriceRangeBarProps) => {
 
   return (
     <Tooltip title={description}>
-      <Box aria-label={description} role="img" sx={{ minWidth: 110, py: 0.5 }}>
-        <Box sx={{ position: 'relative', height: 6, borderRadius: 3, bgcolor: 'grey.300' }}>
+      <Box aria-label={description} role="img" sx={{ minWidth: { xs: 110, sm: 200 }, py: 0.5 }}>
+        <Box sx={{ position: 'relative', height: 8, borderRadius: 4, bgcolor: barTrackColor }}>
           {hasRange && current !== undefined && (
             <Box
               data-testid="price-marker"
               sx={{
                 position: 'absolute',
-                top: -3,
+                top: -4,
                 left: `${markerPercent(best, fair, current)}%`,
-                width: 12,
-                height: 12,
-                ml: '-6px',
+                width: 16,
+                height: 16,
+                ml: '-8px',
                 borderRadius: '50%',
                 bgcolor: color,
                 border: 2,

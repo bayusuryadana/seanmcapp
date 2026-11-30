@@ -29,7 +29,8 @@ describe('WalletDashboard', () => {
       )
     )
     expect(await screen.findByText('Coffee')).toBeInTheDocument()
-    expect(screen.getByText(/5,000/)).toBeInTheDocument() // DBS savings
+    expect(screen.getByText('DBS savings').parentElement?.parentElement).toHaveTextContent('S$ 5,000')
+    expect(screen.getByText('BCA savings').parentElement?.parentElement).toHaveTextContent('Rp 100,000')
   })
 
   it('shows an alert when the fetch fails', async () => {

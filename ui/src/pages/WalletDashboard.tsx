@@ -1,4 +1,6 @@
-import { Container, Grid, Paper, Typography, LinearProgress } from "@mui/material"
+import { Box, Container, Grid, Paper, Typography } from "@mui/material"
+import { StatCard } from "../components/StatCard.tsx"
+import { AllocationBar } from "../components/AllocationBar.tsx"
 import { Chart } from "../components/Chart.tsx"
 import { Detail } from "../components/Detail.tsx"
 import { Title } from "../components/Title.tsx"
@@ -83,81 +85,44 @@ export const WalletDashboard = () => {
         <AppAlert alert={alert} sx={{ mb: 2 }} />
         <AppAlert alert={notice} severity="success" sx={{ mb: 2 }} />
         <Grid container spacing={3}>
-          {/* Saving accounts */}
-          <Grid item xs={12} md={4}>
-            <Paper sx={{ ...dashboardPaperStyle, height: 200, alignItems: 'center' }}>
-              <Title>Current Savings</Title>
-              <Typography color="text.secondary">
-                on DBS account
-              </Typography>
-              <Typography variant="h6">
-                S$ {data ? data.savings.dbs.toLocaleString() : 'Loading...'}
-              </Typography>
-              <Typography color="text.secondary">
-                on BCA account
-              </Typography>
-              <Typography variant="h6">
-                Rp. {data ? data.savings.bca.toLocaleString() : 'Loading...'}
-              </Typography>
-            </Paper>
-          </Grid>
-          {/* Balance */}
-          <Grid item xs={12} md={8}>
-            <Paper sx={{ ...dashboardPaperStyle, height: 200 }}>
-                { data?.chart?.balance ? <Chart data={data?.chart.balance} /> : <Typography variant="body2">Loading...</Typography> }
-            </Paper>
-          </Grid>
-          {/* Allocation */}
-          <Grid item xs={12} md={4}>
-            <Paper sx={{ ...dashboardPaperStyle, alignItems: 'center', px: 3 }}>
-              <Title sx={{ mb: 0 }}>Allocations</Title>
-              <Typography sx={{ mb: 2 }}>
-                ( {totalAllocations?.expense.toLocaleString()} / {totalAllocations?.alloc.toLocaleString()} )
-              </Typography>
-              <Grid container spacing={2}>
-                {data?.allocations.map((item) => {
-                  const percent = item.alloc > 0 ? (item.expense / item.alloc) * 100 : 100;
-                  return (
-                    <Grid item xs={6} md={6} key={item.name}>
-                      <Grid container alignItems="baseline" spacing={1} sx={{ mb: 1 }}>
-                        <Grid item>
-                          <Typography sx={{ fontSize: '0.8rem' }} fontWeight="bold">
-                            {item.name}
-                          </Typography>
-                        </Grid>
-                        <Grid item>
-                          <Typography sx={{ fontSize: '0.6rem' }} color="text.secondary" ml="3px">
-                            ({item.expense.toLocaleString()} / {item.alloc.toLocaleString()})
-                          </Typography>
-                        </Grid>
-                      </Grid>
-                      <LinearProgress
-                        variant="determinate"
-                        value={percent > 100 ? 100 : percent}
-                        sx={{
-                          height: 10,
-                          borderRadius: 5,
-                          bgcolor: "grey.300",
-                          "& .MuiLinearProgress-bar": {
-                            bgcolor: 
-                              percent < 60
-                              ? "primary.main"
-                              : percent < 80
-                              ? "#fbc02d"
-                              : percent < 100
-                              ? "warning.main"
-                              : "error.main",
-                          },
-                        }}
-                      />
-                    </Grid>
-                  );
-                })}
+          {/* Summary column: left on desktop, below Detail on mobile */}
+          <Grid item xs={12} md={4} sx={{ order: { xs: 2, md: 1 } }}>
+            <Grid container spacing={2}>
+              <Grid item xs={6}>
+                <StatCard label="DBS savings" value={data ? `S$ ${data.savings.dbs.toLocaleString()}` : 'Loading...'} />
               </Grid>
-            </Paper>
+              <Grid item xs={6}>
+                <StatCard label="BCA savings" value={data ? `Rp ${data.savings.bca.toLocaleString()}` : 'Loading...'} />
+              </Grid>
+              <Grid item xs={12}>
+                <Paper sx={{ ...dashboardPaperStyle, height: 240 }}>
+                  { data?.chart?.balance ? <Chart data={data?.chart.balance} /> : <Typography variant="body2">Loading...</Typography> }
+                </Paper>
+              </Grid>
+              <Grid item xs={12}>
+                <Paper sx={dashboardPaperStyle}>
+                  <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', mb: 2 }}>
+                    <Title>Allocations</Title>
+                    <Typography variant="caption" color="text.secondary">YTD {date.slice(0, 4)}</Typography>
+                  </Box>
+                  {totalAllocations && (
+                    <Box sx={{ mb: 2.5, pb: 2, borderBottom: 1, borderColor: 'divider' }}>
+                      <AllocationBar large name="Total spent" expense={totalAllocations.expense} alloc={totalAllocations.alloc} />
+                    </Box>
+                  )}
+                  <Grid container columnSpacing={4} rowSpacing={2.5}>
+                    {data?.allocations.map((item) => (
+                      <Grid item xs={12} sm={6} md={12} key={item.name}>
+                        <AllocationBar name={item.name} expense={item.expense} alloc={item.alloc} />
+                      </Grid>
+                    ))}
+                  </Grid>
+                </Paper>
+              </Grid>
+            </Grid>
           </Grid>
           {/* Data */}
-          <Grid item xs={12} md={8}>
+          <Grid item xs={12} md={8} sx={{ order: { xs: 1, md: 2 } }}>
             <Paper sx={dashboardPaperStyle}>
               <Detail
                 date={date}
@@ -166,7 +131,6 @@ export const WalletDashboard = () => {
                 updateDashboard={getWalletDashboard}
                 createHandler={() => openCreate()}
                 editHandler={openEdit}
-                deleteHandler={openDelete}
                 applyTemplateHandler={() => setTemplateOpen(true)}
               />
             </Paper>
@@ -180,6 +144,7 @@ export const WalletDashboard = () => {
         date={date}
         onClose={close}
         onSuccess={onSuccess}
+        onRequestDelete={() => modal?.item && openDelete(modal.item)}
       />
       <WalletTemplateConfirm
         open={templateOpen}

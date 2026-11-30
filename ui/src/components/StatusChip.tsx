@@ -35,7 +35,7 @@ export const StatusChip = ({ signal }: { signal?: StockSignal }) => {
         label={style.label}
         color={style.color}
         variant={style.filled ? 'filled' : 'outlined'}
-        sx={{ mt: 0.5, height: 20, fontSize: '0.65rem', maxWidth: '100%' }}
+        sx={{ height: 20, fontSize: '0.65rem', maxWidth: '100%' }}
       />
     </Tooltip>
   )

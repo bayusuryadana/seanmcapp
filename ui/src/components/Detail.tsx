@@ -1,24 +1,34 @@
 import { Title } from './Title';
 import { WalletDetail, WalletPlanned } from '../utils/model';
 import AddIcon from '@mui/icons-material/Add';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
-import { Grid, IconButton, TableRow, TableHead, TableCell, TableBody, Table, Button, Popover, Box, TextField, Typography, TableContainer, Tooltip } from '@mui/material';
+import { Chip, IconButton, TableRow, TableHead, TableCell, TableBody, Table, Button, Popover, Box, TextField, Typography, TableContainer, Tooltip } from '@mui/material';
 import ArrowLeftIcon from '@mui/icons-material/ArrowLeft';
 import ArrowRightIcon from '@mui/icons-material/ArrowRight';
 import { FormEvent, Fragment, useState } from 'react';
 import { CellTypography } from './CellTypography';
 import { AppAlert } from './AppAlert';
-import { RowActions } from './RowActions';
 import { useAlert } from '../hooks/useAlert';
 import { isValidYearMonth, shiftYearMonth, yearMonthTitle } from '../utils/date';
 import { compactTableStyle, tableContainerStyle } from '../utils/constant';
+import { clickableRow } from '../utils/table';
+
+// Compact action buttons, visibly smaller than the month pill.
+const actionButtonSx = {
+  minWidth: 0,
+  height: 26,
+  px: 1,
+  fontSize: '0.7rem',
+  '& .MuiButton-startIcon': { mr: { xs: 0, sm: 0.5 }, ml: 0 },
+  '& .MuiButton-startIcon > svg': { fontSize: '1rem' },
+} as const
 
 interface DetailProps {
   date: string
   rows: WalletDetail[]
   planned: WalletPlanned
   editHandler: (row: WalletDetail) => void
-  deleteHandler: (row: WalletDetail) => void
   createHandler: () => void
   updateDashboard: (date: string) => void
   applyTemplateHandler: () => void
@@ -29,9 +39,6 @@ interface CurrencyTableProps {
   rows: WalletDetail[]
   balance: string
   editHandler: (row: WalletDetail) => void
-  deleteHandler: (row: WalletDetail) => void
-  // Only the first table shows the add button; the modal lets you pick the currency.
-  createHandler?: () => void
 }
 
 const CurrencyTable = (props: CurrencyTableProps) => (
@@ -44,35 +51,37 @@ const CurrencyTable = (props: CurrencyTableProps) => (
             <TableCell>Name</TableCell>
             <TableCell>Category</TableCell>
             <TableCell align="right">Amount</TableCell>
-            <TableCell align="right">
-              {props.createHandler && (
-                <IconButton color='primary' size='small' aria-label="add wallet detail" onClick={props.createHandler}><AddIcon /></IconButton>
-              )}
-            </TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {props.rows.length === 0 && (
             <TableRow>
-              <TableCell colSpan={4}>
+              <TableCell colSpan={3}>
                 <Typography variant="body2" color="text.secondary">No {props.currency} entries</Typography>
               </TableCell>
             </TableRow>
           )}
           {props.rows.map((row) => (
-            <TableRow key={row.id}>
-              <TableCell><CellTypography done={row.done}>{row.name}</CellTypography></TableCell>
-              <TableCell><CellTypography done={row.done}>{row.category}</CellTypography></TableCell>
+            <TableRow key={row.id} {...clickableRow(() => props.editHandler(row))}>
+              <TableCell>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                  {row.done && <CheckCircleIcon aria-label="done" color="success" sx={{ fontSize: '1rem' }} />}
+                  <CellTypography done={row.done}>{row.name}</CellTypography>
+                </Box>
+              </TableCell>
+              <TableCell>
+                <Chip size="small" variant="outlined" label={row.category} sx={{ height: 22, fontSize: '0.7rem', color: row.done ? 'text.secondary' : 'text.primary' }} />
+              </TableCell>
               <TableCell align="right"><CellTypography done={row.done}>{row.amount.toLocaleString()}</CellTypography></TableCell>
-              <RowActions onEdit={() => props.editHandler(row)} onDelete={() => props.deleteHandler(row)} />
             </TableRow>
           ))}
         </TableBody>
       </Table>
     </TableContainer>
-    <Typography sx={{ p: 2, fontSize: { xs: "0.75rem", sm: "0.875rem" } }}>
-      Cash balance end of month: <b>{props.balance}</b>
-    </Typography>
+    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1, px: 2, py: 1, borderRadius: 2, bgcolor: 'rgba(130,177,255,0.10)', border: 1, borderColor: 'rgba(130,177,255,0.25)' }}>
+      <Typography variant="caption" color="text.secondary" sx={{ fontSize: { xs: '0.7rem', sm: '0.75rem' } }}>Cash balance end of month</Typography>
+      <Typography sx={{ fontWeight: 700, fontSize: { xs: '0.9rem', sm: '1rem' } }}>{props.balance}</Typography>
+    </Box>
   </Fragment>
 )
 
@@ -109,15 +118,14 @@ export const Detail = (props: DetailProps) => {
 
   return (
     <Fragment>
-      <Grid container alignItems="center" sx={{ position: 'relative' }}>
-        <Grid item sx={{ position: 'absolute', left: 0 }}>
-          <Title>Detail</Title>
-        </Grid>
-        <Grid item sx={{ mx: 'auto' }}>
-          <IconButton color='primary' size='medium' sx={{display: 'inline'}} onClick={() => props.updateDashboard(shiftYearMonth(props.date, -1))}>
+      {/* Title | month pill | actions. The outer columns are equal, so the pill is centred. */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr auto', sm: '1fr auto 1fr' }, alignItems: 'center', gap: 1 }}>
+        <Box><Title>Detail</Title></Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', border: 1, borderColor: 'divider', borderRadius: 999, order: { xs: 3, sm: 0 }, gridColumn: { xs: '1 / -1', sm: 'auto' }, justifySelf: 'center' }}>
+          <IconButton color='primary' size='small' onClick={() => props.updateDashboard(shiftYearMonth(props.date, -1))}>
             <ArrowLeftIcon />
           </IconButton>
-          <Button aria-describedby={id} variant="contained" onClick={handleClick}>
+          <Button aria-describedby={id} color="inherit" sx={{ fontWeight: 700, borderRadius: 999, px: 2 }} onClick={handleClick}>
             {yearMonthTitle(props.date)}
           </Button>
           <Popover
@@ -138,11 +146,21 @@ export const Detail = (props: DetailProps) => {
               </Button>
             </Box> 
           </Popover>
-          <IconButton color='primary' size='medium' sx={{display: 'inline'}} onClick={() => props.updateDashboard(shiftYearMonth(props.date, 1))}>
+          <IconButton color='primary' size='small' onClick={() => props.updateDashboard(shiftYearMonth(props.date, 1))}>
             <ArrowRightIcon />
           </IconButton>
-        </Grid>
-        <Grid item sx={{ position: 'absolute', right: 0 }}>
+        </Box>
+        <Box sx={{ display: 'flex', gap: 1, justifySelf: 'end' }}>
+          <Button
+            variant="contained"
+            size="small"
+            aria-label="add wallet detail"
+            startIcon={<AddIcon />}
+            onClick={props.createHandler}
+            sx={actionButtonSx}
+          >
+            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Add</Box>
+          </Button>
           <Tooltip title="Add template entries to this month">
             <Button
               variant="outlined"
@@ -150,27 +168,24 @@ export const Detail = (props: DetailProps) => {
               aria-label="add template"
               startIcon={<PlaylistAddIcon />}
               onClick={props.applyTemplateHandler}
-              sx={{ minWidth: 0, '& .MuiButton-startIcon': { mr: { xs: 0, sm: 1 }, ml: { xs: 0, sm: -0.5 } } }}
+              sx={actionButtonSx}
             >
               <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Template</Box>
             </Button>
           </Tooltip>
-        </Grid>
-      </Grid>
+        </Box>
+      </Box>
       <CurrencyTable
         currency="SGD"
         rows={sgdRows}
         balance={`S$ ${props.planned.sgd.toLocaleString()}`}
         editHandler={props.editHandler}
-        deleteHandler={props.deleteHandler}
-        createHandler={props.createHandler}
       />
       <CurrencyTable
         currency="IDR"
         rows={idrRows}
         balance={`Rp. ${props.planned.idr.toLocaleString()}`}
         editHandler={props.editHandler}
-        deleteHandler={props.deleteHandler}
       />
     </Fragment>
   );

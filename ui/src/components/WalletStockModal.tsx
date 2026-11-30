@@ -15,6 +15,8 @@ interface Props {
   stock: WalletStock | null
   onClose: () => void
   onSuccess: () => void
+  // Switches an edit to the delete confirmation.
+  onRequestDelete?: () => void
 }
 
 const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD in local time
@@ -226,6 +228,7 @@ export const WalletStockModal = (props: Props) => {
       submitLabel={isDelete ? 'Delete' : 'Submit'}
       onClose={props.onClose}
       onSubmit={handleSubmit}
+      onDelete={props.mode === 'edit' ? props.onRequestDelete : undefined}
     >
       {isDelete ? (
         <>

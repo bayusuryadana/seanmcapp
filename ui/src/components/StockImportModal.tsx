@@ -1,9 +1,10 @@
 import { Alert, Box, Button, Checkbox, Chip, Modal, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material"
 import UploadFileIcon from "@mui/icons-material/UploadFile"
+import { ModalHeader } from "./ModalHeader.tsx"
 import axios from "axios"
 import { ChangeEvent, useState } from "react"
 import { api } from "../utils/api.ts"
-import { modalStyle } from "../utils/constant.ts"
+import { modalBodySx, modalStyle } from "../utils/constant.ts"
 import { ImportAction, ImportPreview, ImportResult, ImportRow } from "../utils/model.ts"
 
 interface Props {
@@ -102,7 +103,8 @@ export const StockImportModal = ({ open, onClose, onSuccess }: Props) => {
   return (
     <Modal open={open} onClose={close} aria-label="Import">
       <Box sx={{ ...modalStyle, width: { xs: 'calc(100% - 32px)', md: 760 } }}>
-        <Typography variant="h6" component="h2">Import</Typography>
+        <ModalHeader title="Import" onClose={close} />
+        <Box sx={modalBodySx}>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           Upload the quarterly PDF and review the changes before applying. The file is not stored. Prices are refreshed for updated and inserted stocks.
         </Typography>
@@ -178,6 +180,7 @@ export const StockImportModal = ({ open, onClose, onSuccess }: Props) => {
         )}
 
         {rows.length === 0 && <Button fullWidth onClick={close} sx={{ mt: 2 }}>Close</Button>}
+        </Box>
       </Box>
     </Modal>
   )

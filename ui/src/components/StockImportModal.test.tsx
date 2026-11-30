@@ -104,4 +104,11 @@ describe('StockImportModal', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not find the summary table in this PDF')
     expect(screen.queryByRole('button', { name: /Apply/ })).not.toBeInTheDocument()
   })
+
+  it('closes with the X button', async () => {
+    const onClose = jest.fn()
+    render(<StockImportModal open onClose={onClose} onSuccess={jest.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'close' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 })

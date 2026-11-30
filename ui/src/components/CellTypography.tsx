@@ -8,7 +8,7 @@ interface CellTypographyProps {
 
 export const CellTypography = (props: CellTypographyProps) => {
   return (
-    <Typography sx={{ color: props.done ? 'text.secondary' : 'text.primary', fontSize: { xs: "0.75rem", sm: "0.875rem" } }}>
+    <Typography sx={{ color: props.done ? 'text.secondary' : 'text.primary', fontSize: { xs: "0.75rem", sm: "0.875rem" }, textDecoration: props.done ? 'line-through' : 'none' }}>
       {props.children}
     </Typography>
   );
