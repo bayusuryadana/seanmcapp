@@ -56,5 +56,46 @@ describe('WalletDashboard', () => {
     // onSuccess triggers a refetch: dashboard loaded once on mount + once after create.
     await waitFor(() => expect(mockedApi.get).toHaveBeenCalledTimes(2))
   })
+
+  it('applies the template after confirmation and shows the result', async () => {
+    mockedApi.get.mockResolvedValue({ data: { data: dashboard } })
+    mockedApi.post.mockResolvedValue({ data: { data: { inserted: 3, skipped: 2 } } })
+    render(<WalletDashboard />)
+    await screen.findByText('Coffee')
+
+    await userEvent.click(screen.getByRole('button', { name: 'add template' }))
+    expect(await screen.findByText(/Entries that already exist will be skipped/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+    await waitFor(() =>
+      expect(mockedApi.post).toHaveBeenCalledWith('/api/wallet/template/apply', { date: expect.any(Number) })
+    )
+    expect(await screen.findByText('Added 3 entries, skipped 2 duplicates')).toBeInTheDocument()
+    await waitFor(() => expect(mockedApi.get).toHaveBeenCalledTimes(2))
+  })
+
+  it('reports when nothing was added', async () => {
+    mockedApi.get.mockResolvedValue({ data: { data: dashboard } })
+    mockedApi.post.mockResolvedValue({ data: { data: { inserted: 0, skipped: 4 } } })
+    render(<WalletDashboard />)
+    await screen.findByText('Coffee')
+
+    await userEvent.click(screen.getByRole('button', { name: 'add template' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add' }))
+
+    expect(await screen.findByText('Nothing to add, all entries already exist')).toBeInTheDocument()
+  })
+
+  it('shows an error when applying the template fails', async () => {
+    mockedApi.get.mockResolvedValue({ data: { data: dashboard } })
+    mockedApi.post.mockRejectedValue(new Error('down'))
+    render(<WalletDashboard />)
+    await screen.findByText('Coffee')
+
+    await userEvent.click(screen.getByRole('button', { name: 'add template' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to apply template!')
+  })
 })
 

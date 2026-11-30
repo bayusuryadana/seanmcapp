@@ -19,6 +19,12 @@ func (f *fakeWalletRepo) Insert(w repository.Wallet) (int, error) { return f.ins
 func (f *fakeWalletRepo) Update(w repository.Wallet) (int, error) { return f.updateFn(w) }
 func (f *fakeWalletRepo) Delete(id int) (int, error)              { return f.deleteFn(id) }
 
+type fakeWalletTemplateRepo struct {
+	applyFn func(int) (int, int, error)
+}
+
+func (f *fakeWalletTemplateRepo) Apply(date int) (int, int, error) { return f.applyFn(date) }
+
 type fakeStockRepo struct {
 	getAllFn func() ([]repository.Stock, error)
 	createFn func(repository.Stock) (string, error)

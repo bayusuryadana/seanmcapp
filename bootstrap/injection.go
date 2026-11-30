@@ -19,6 +19,7 @@ import (
 
 type MainServices struct {
 	WalletService         service.WalletService
+	WalletTemplateService service.WalletTemplateService
 	NewsService           service.NewsService
 	StockService          service.StockService
 	InstagramService      service.InstagramService
@@ -49,6 +50,7 @@ func GetMainServices(settings util.AppsSettings) (MainServices, *sql.DB) {
 	db.SetConnMaxLifetime(5 * time.Minute)
 
 	walletRepo := &repository.WalletRepoImpl{DB: db}
+	walletTemplateRepo := &repository.WalletTemplateRepoImpl{DB: db}
 	stockRepo := &repository.StockRepoImpl{DB: db}
 	instagramAccountRepo := &repository.InstagramAccountRepoImpl{DB: db}
 
@@ -72,6 +74,7 @@ func GetMainServices(settings util.AppsSettings) (MainServices, *sql.DB) {
 	stockClient := &external.StockClientImpl{Client: httpClient}
 
 	walletService := &service.WalletServiceImpl{WalletRepo: walletRepo}
+	walletTemplateService := &service.WalletTemplateServiceImpl{TemplateRepo: walletTemplateRepo}
 	newsService := &service.NewsServiceImpl{
 		TelegramClient: telegramClient,
 		GroupChatID:    settings.TelegramSettings.GroupChatID,
@@ -95,6 +98,7 @@ func GetMainServices(settings util.AppsSettings) (MainServices, *sql.DB) {
 
 	return MainServices{
 		WalletService:         walletService,
+		WalletTemplateService: walletTemplateService,
 		NewsService:           newsService,
 		StockService:          stockService,
 		InstagramService:      instagramService,

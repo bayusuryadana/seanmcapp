@@ -42,6 +42,11 @@ export type WalletDetail = {
   account: string;
 }
 
+export type ApplyTemplateResult = {
+  inserted: number;
+  skipped: number;
+}
+
 export type WalletStock = {
   name: string;
   best_price?: number;

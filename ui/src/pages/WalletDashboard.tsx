@@ -3,7 +3,7 @@ import { Chart } from "../components/Chart.tsx"
 import { Detail } from "../components/Detail.tsx"
 import { Title } from "../components/Title.tsx"
 import { AppAlert } from "../components/AppAlert.tsx"
-import { WalletPlanned, WalletDetail, WalletDashboardData } from "../utils/model.ts"
+import { WalletPlanned, WalletDetail, WalletDashboardData, ApplyTemplateResult } from "../utils/model.ts"
 import { WalletModal } from "../components/Modal.tsx"
 import { api } from "../utils/api.ts"
 import { useEffect, useState } from "react"
@@ -11,19 +11,47 @@ import { dashboardPaperStyle } from "../utils/constant.ts"
 import { currentYearMonth } from "../utils/date.ts"
 import { useAlert } from "../hooks/useAlert.ts"
 import { useModal } from "../hooks/useModal.ts"
+import { WalletTemplateConfirm } from "../components/WalletTemplateConfirm.tsx"
+import axios from "axios"
 
 export const WalletDashboard = () => {
 
   const { alert, showError, clearAlert } = useAlert()
+  const { alert: notice, showError: showNotice, clearAlert: clearNotice } = useAlert()
   const { modal, openCreate, openEdit, openDelete, close } = useModal<WalletDetail>()
   const [data, setData] = useState<WalletDashboardData|null>(null);
   const [date, setDate] = useState('')
+  const [templateOpen, setTemplateOpen] = useState(false)
+  const [templateLoading, setTemplateLoading] = useState(false)
 
   const onSuccess = () => {
     close()
     if (date !== '') {
       getWalletDashboard(date)
     }
+  }
+
+  const applyTemplate = () => {
+    setTemplateLoading(true)
+    api.post<{ data: ApplyTemplateResult }>('/api/wallet/template/apply', { date: parseInt(date) })
+      .then((response) => {
+        const { inserted, skipped } = response.data.data
+        clearAlert()
+        showNotice(inserted === 0
+          ? 'Nothing to add, all entries already exist'
+          : `Added ${inserted} ${inserted === 1 ? 'entry' : 'entries'}, skipped ${skipped} ${skipped === 1 ? 'duplicate' : 'duplicates'}`)
+        getWalletDashboard(date)
+      })
+      .catch((error) => {
+        clearNotice()
+        showError(axios.isAxiosError(error) && error.response?.status === 404
+          ? 'No templates configured'
+          : 'Failed to apply template!')
+      })
+      .finally(() => {
+        setTemplateLoading(false)
+        setTemplateOpen(false)
+      })
   }
 
   const getWalletDashboard = (dateParam: string) => {
@@ -53,6 +81,7 @@ export const WalletDashboard = () => {
     <>
       <Container maxWidth="lg" sx={{ mt: { xs: 2, sm: 4 }, mb: { xs: 2, sm: 4 }, px: { xs: 2, sm: 3 } }}>
         <AppAlert alert={alert} sx={{ mb: 2 }} />
+        <AppAlert alert={notice} severity="success" sx={{ mb: 2 }} />
         <Grid container spacing={3}>
           {/* Saving accounts */}
           <Grid item xs={12} md={4}>
@@ -138,6 +167,7 @@ export const WalletDashboard = () => {
                 createHandler={() => openCreate()}
                 editHandler={openEdit}
                 deleteHandler={openDelete}
+                applyTemplateHandler={() => setTemplateOpen(true)}
               />
             </Paper>
           </Grid>
@@ -150,6 +180,13 @@ export const WalletDashboard = () => {
         date={date}
         onClose={close}
         onSuccess={onSuccess}
+      />
+      <WalletTemplateConfirm
+        open={templateOpen}
+        date={date}
+        loading={templateLoading}
+        onClose={() => setTemplateOpen(false)}
+        onConfirm={applyTemplate}
       />
     </>
   )

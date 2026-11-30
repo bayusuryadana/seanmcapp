@@ -1,7 +1,8 @@
 import { Title } from './Title';
 import { WalletDetail, WalletPlanned } from '../utils/model';
 import AddIcon from '@mui/icons-material/Add';
-import { Grid, IconButton, TableRow, TableHead, TableCell, TableBody, Table, Button, Popover, Box, TextField, Typography, TableContainer } from '@mui/material';
+import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
+import { Grid, IconButton, TableRow, TableHead, TableCell, TableBody, Table, Button, Popover, Box, TextField, Typography, TableContainer, Tooltip } from '@mui/material';
 import ArrowLeftIcon from '@mui/icons-material/ArrowLeft';
 import ArrowRightIcon from '@mui/icons-material/ArrowRight';
 import { FormEvent, Fragment, useState } from 'react';
@@ -20,6 +21,7 @@ interface DetailProps {
   deleteHandler: (row: WalletDetail) => void
   createHandler: () => void
   updateDashboard: (date: string) => void
+  applyTemplateHandler: () => void
 }
 
 export const Detail = (props: DetailProps) => {
@@ -85,6 +87,20 @@ export const Detail = (props: DetailProps) => {
           <IconButton color='primary' size='medium' sx={{display: 'inline'}} onClick={() => props.updateDashboard(shiftYearMonth(props.date, 1))}>
             <ArrowRightIcon />
           </IconButton>
+        </Grid>
+        <Grid item sx={{ position: 'absolute', right: 0 }}>
+          <Tooltip title="Add template entries to this month">
+            <Button
+              variant="outlined"
+              size="small"
+              aria-label="add template"
+              startIcon={<PlaylistAddIcon />}
+              onClick={props.applyTemplateHandler}
+              sx={{ minWidth: 0, '& .MuiButton-startIcon': { mr: { xs: 0, sm: 1 }, ml: { xs: 0, sm: -0.5 } } }}
+            >
+              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Template</Box>
+            </Button>
+          </Tooltip>
         </Grid>
       </Grid>
       <TableContainer sx={tableContainerStyle}>

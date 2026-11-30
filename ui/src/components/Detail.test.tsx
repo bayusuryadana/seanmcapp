@@ -13,9 +13,17 @@ const handlers = () => ({
   deleteHandler: jest.fn(),
   createHandler: jest.fn(),
   updateDashboard: jest.fn(),
+  applyTemplateHandler: jest.fn(),
 })
 
 describe('Detail', () => {
+  it('calls applyTemplateHandler from the template button', async () => {
+    const h = handlers()
+    render(<Detail date="202406" rows={rows} planned={planned} {...h} />)
+    await userEvent.click(screen.getByRole('button', { name: 'add template' }))
+    expect(h.applyTemplateHandler).toHaveBeenCalledTimes(1)
+  })
+
   it('shows the month title and the rows', () => {
     render(<Detail date="202406" rows={rows} planned={planned} {...handlers()} />)
     expect(screen.getByRole('button', { name: 'June 2024' })).toBeInTheDocument()

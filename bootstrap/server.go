@@ -67,6 +67,7 @@ func InitRouter(mainServices MainServices, walletSettings util.WalletSettings) *
 
 			wallet.POST("/create", authMiddleware(walletSettings), handleJSON(mainServices.WalletService.Create))
 			wallet.POST("/update", authMiddleware(walletSettings), handleJSON(mainServices.WalletService.Update))
+			wallet.POST("/template/apply", authMiddleware(walletSettings), handleJSON(mainServices.WalletTemplateService.Apply))
 
 			wallet.DELETE("/delete/:id", authMiddleware(walletSettings), func(c *gin.Context) {
 				idStr := c.Param("id")
