@@ -8,59 +8,43 @@ on:
 
 jobs:
   backend:
-    name: Backend build & test (>=90% coverage)
+    name: Backend lint & test (>=90% coverage)
     runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Download dependencies
-        run: go mod download
-
-      - name: Build
-        run: go build ./...
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Test (race + coverage)
-        run: go test -race -coverprofile=coverage.out ./...
-
-      - name: Coverage gate (excludes wiring/config)
+    services:
+      postgres:
+        image: postgres:16-alpine
         env:
-          COVERAGE_THRESHOLD: 90
-        run: node .github/scripts/backend-coverage.mjs
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - run: bundle exec rubocop
+      # The 90% line-coverage gate is enforced by SimpleCov in spec/spec_helper.rb.
+      - run: bundle exec rspec
 
   frontend:
-    name: Frontend build & test (>=90% coverage)
+    name: Frontend lint, test & build (>=90% coverage)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: ui
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: yarn
           cache-dependency-path: ui/yarn.lock
-
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
-
-      - name: Test (coverage gate via jest coverageThreshold)
-        run: yarn test --ci --coverage
-
-      - name: Build
-        run: yarn build
-
-
+      - run: yarn install --frozen-lockfile
+      - name: Types are in sync with contracts/openapi.yaml
+        run: yarn types && git diff --exit-code src/schema.d.ts
+      - run: yarn lint
+      - run: yarn test --coverage
+      - run: yarn build

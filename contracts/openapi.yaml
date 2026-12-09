@@ -1,0 +1,275 @@
+# The single model. Requests are validated against these schemas on the server (json_schemer) and
+# the UI types are generated from them (ui/src/schema.d.ts, `yarn types`). CI fails when they drift.
+openapi: 3.0.3
+info: { title: seanmcapp, version: '1.0' }
+servers: [{ url: /api }]
+security: [{ bearer: [] }]
+
+paths:
+  /session:
+    post:
+      security: []
+      summary: Log in with the shared password
+      requestBody: { $ref: '#/components/requestBodies/Login' }
+      responses:
+        '201': { description: Token, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /wallets:
+    get:
+      summary: Dashboard of a month
+      parameters: [{ name: month, in: query, required: true, schema: { type: integer, minimum: 100000, maximum: 999999 } }]
+      responses:
+        '200': { description: Dashboard, content: { application/json: { schema: { $ref: '#/components/schemas/Dashboard' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      requestBody: { $ref: '#/components/requestBodies/WalletInput' }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Wallet' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /wallets/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+    put:
+      requestBody: { $ref: '#/components/requestBodies/WalletInput' }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Wallet' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/Error' }
+  /wallet-templates/apply:
+    post:
+      summary: Copy the monthly templates into a month
+      requestBody: { $ref: '#/components/requestBodies/ApplyTemplate' }
+      responses:
+        '200': { description: Result, content: { application/json: { schema: { $ref: '#/components/schemas/ApplyTemplateResult' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /stocks:
+    get:
+      responses:
+        '200': { description: Stocks, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Stock' } } } } }
+    post:
+      requestBody: { $ref: '#/components/requestBodies/StockInput' }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Stock' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /stocks/{name}:
+    parameters: [{ name: name, in: path, required: true, schema: { type: string } }]
+    put:
+      requestBody: { $ref: '#/components/requestBodies/StockInput' }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Stock' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/Error' }
+  /stocks/refresh:
+    post:
+      summary: Fetch the latest prices
+      responses:
+        '200': { description: Stocks, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Stock' } } } } }
+  /stocks/summary:
+    get:
+      parameters: [{ name: period, in: query, schema: { type: string, enum: [1d, 5d, 1mo, 3mo, 6mo, 1y, ytd], default: 1d } }]
+      responses:
+        '200': { description: Summary, content: { application/json: { schema: { $ref: '#/components/schemas/StockSummary' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /stocks/progression:
+    get:
+      parameters: [{ name: period, in: query, schema: { type: string, enum: [all, 1d, 5d, 1mo, 3mo, 6mo, 1y, ytd], default: 5d } }]
+      responses:
+        '200': { description: Points, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ProgressPoint' } } } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /stocks/import/preview:
+    post:
+      summary: Read an EIP edition (PDF) and plan the changes
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [file], properties: { file: { type: string, format: binary } } }
+      responses:
+        '200': { description: Plan, content: { application/json: { schema: { $ref: '#/components/schemas/ImportPreview' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /stocks/import:
+    post:
+      summary: Apply the confirmed rows of a preview
+      requestBody: { $ref: '#/components/requestBodies/ImportApply' }
+      responses:
+        '200': { description: Result, content: { application/json: { schema: { $ref: '#/components/schemas/ImportResult' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+
+  responses:
+    Error:
+      description: Error
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  requestBodies:
+    Login:
+      required: true
+      content: { application/json: { schema: { $ref: '#/components/schemas/Login' } } }
+    WalletInput:
+      required: true
+      content: { application/json: { schema: { $ref: '#/components/schemas/WalletInput' } } }
+    ApplyTemplate:
+      required: true
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApplyTemplate' } } }
+    StockInput:
+      required: true
+      content: { application/json: { schema: { $ref: '#/components/schemas/StockInput' } } }
+    ImportApply:
+      required: true
+      content: { application/json: { schema: { $ref: '#/components/schemas/ImportApply' } } }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties: { error: { type: string } }
+    Login:
+      type: object
+      required: [password]
+      properties: { password: { type: string } }
+    ApplyTemplate:
+      type: object
+      required: [month]
+      properties: { month: { type: integer, minimum: 100000, maximum: 999999 } }
+    Session:
+      type: object
+      required: [token]
+      properties: { token: { type: string } }
+
+    WalletInput:
+      type: object
+      required: [date, name, category, currency, amount, done, account]
+      properties:
+        date: { type: integer, minimum: 100000, maximum: 999999, description: YYYYMM }
+        name: { type: string, minLength: 1 }
+        category: { type: string, minLength: 1 }
+        currency: { type: string, minLength: 1 }
+        amount: { type: integer }
+        done: { type: boolean }
+        account: { type: string }
+    Wallet:
+      allOf:
+        - $ref: '#/components/schemas/WalletInput'
+        - type: object
+          required: [id]
+          properties: { id: { type: integer } }
+    Dashboard:
+      type: object
+      required: [chart, allocations, savings, planned, detail]
+      properties:
+        chart:
+          type: object
+          required: [balance]
+          properties:
+            balance:
+              type: array
+              items: { type: object, required: [date, sum], properties: { date: { type: integer }, sum: { type: integer } } }
+        allocations:
+          type: array
+          items:
+            type: object
+            required: [name, expense, alloc]
+            properties: { name: { type: string }, expense: { type: integer }, alloc: { type: integer } }
+        savings: { type: object, required: [dbs, bca], properties: { dbs: { type: integer }, bca: { type: integer } } }
+        planned: { type: object, required: [sgd, idr], properties: { sgd: { type: integer }, idr: { type: integer } } }
+        detail: { type: array, items: { $ref: '#/components/schemas/Wallet' } }
+    ApplyTemplateResult:
+      type: object
+      required: [inserted, skipped]
+      properties: { inserted: { type: integer }, skipped: { type: integer } }
+
+    StockSignal:
+      type: string
+      enum: [time_to_sell, consider_sell_or_double_down, consider_double_down, good_price_to_add, near_target, hold, buy_zone, watch, no_price]
+    StockInput:
+      type: object
+      additionalProperties: false
+      required: [name, best_price, fair_price, status]
+      properties:
+        name: { type: string, minLength: 1 }
+        best_price: { type: integer, minimum: 1 }
+        fair_price: { type: integer, minimum: 1 }
+        status: { type: boolean, description: true when owned, false for the wishlist }
+        buy_price: { type: integer, nullable: true }
+        lot: { type: integer, nullable: true }
+        buy_date: { type: string, format: date, nullable: true }
+    Stock:
+      type: object
+      required: [name, best_price, fair_price, status, consider_sell, signal]
+      properties:
+        name: { type: string }
+        best_price: { type: integer }
+        current_price: { type: integer, nullable: true }
+        fair_price: { type: integer }
+        status: { type: boolean }
+        buy_price: { type: integer, nullable: true }
+        lot: { type: integer, nullable: true }
+        buy_date: { type: string, format: date, nullable: true }
+        consider_sell: { type: boolean, description: owned stock that is missing from the latest EIP edition }
+        signal: { $ref: '#/components/schemas/StockSignal' }
+    Performance:
+      type: object
+      required: [delta, percentage]
+      properties: { delta: { type: number }, percentage: { type: number } }
+    StockSummary:
+      type: object
+      required: [jkse, portfolio, positions, benchmark]
+      properties:
+        jkse: { $ref: '#/components/schemas/Performance' }
+        portfolio: { $ref: '#/components/schemas/Performance' }
+        positions: { type: object, additionalProperties: { $ref: '#/components/schemas/Performance' } }
+        benchmark: { $ref: '#/components/schemas/Performance' }
+    ProgressPoint:
+      type: object
+      required: [date, index, portfolio]
+      properties: { date: { type: string, format: date }, index: { type: number }, portfolio: { type: number } }
+
+    ImportAction: { type: string, enum: [update, update_fair, insert, consider_sell, remove] }
+    ImportRow:
+      type: object
+      required: [name, action, owned, old_best, new_best, old_fair, new_fair]
+      properties:
+        name: { type: string }
+        action: { $ref: '#/components/schemas/ImportAction' }
+        owned: { type: boolean }
+        rating: { type: string }
+        old_best: { type: integer }
+        new_best: { type: integer }
+        old_fair: { type: integer }
+        new_fair: { type: integer }
+        warning: { type: string }
+    ImportPreview:
+      type: object
+      required: [rows, skipped]
+      properties: { rows: { type: array, items: { $ref: '#/components/schemas/ImportRow' } }, skipped: { type: integer } }
+    ImportApply:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [name, action]
+            properties:
+              name: { type: string }
+              action: { $ref: '#/components/schemas/ImportAction' }
+              best_price: { type: integer }
+              fair_price: { type: integer }
+    ImportResult:
+      type: object
+      required: [inserted, updated, removed, flagged]
+      properties: { inserted: { type: integer }, updated: { type: integer }, removed: { type: integer }, flagged: { type: integer } }
