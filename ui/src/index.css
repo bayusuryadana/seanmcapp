@@ -1,27 +1,18 @@
 :root {
   font-family: "Roboto", Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-
   color-scheme: dark;
-  color: #e6e9f5;
-  background-color: #0b1020;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
 }
 
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100dvh;
-  background-color: #0b1020;
-  overscroll-behavior-y: none;
-}
+body { margin: 0; min-width: 320px; min-height: 100dvh; overscroll-behavior-y: none; }
+button, input, select, textarea { font: inherit; }
 
-button, input, select, textarea {
-  font: inherit;
-}
+/* Home and resume: gradient page with two blurred colour blobs. */
+.hero { position: relative; overflow: hidden; min-height: 100dvh; color: #fff; background: linear-gradient(160deg, #0b1020 0%, #151a3d 55%, #1d1650 100%); }
+.hero::before, .hero::after { content: ""; position: absolute; width: clamp(260px, 40vw, 420px); aspect-ratio: 1; border-radius: 50%; filter: blur(110px); opacity: .45; pointer-events: none; }
+.hero::before { background: #5e35b1; top: -120px; left: -100px; }
+.hero::after { background: #0288d1; bottom: -140px; right: -100px; }
+.hero > * { position: relative; }
+
+.glass { border-radius: 16px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); backdrop-filter: blur(12px); }

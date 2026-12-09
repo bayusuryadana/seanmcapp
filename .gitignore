@@ -9,3 +9,8 @@ node_modules/
 coverage.out
 ui/coverage/
 
+
+# Ruby
+.bundle/
+vendor/bundle/
+coverage/

@@ -1,0 +1,24 @@
+AllCops:
+  TargetRubyVersion: 3.4
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude: [vendor/**/*, ui/**/*, node_modules/**/*]
+
+Style/Documentation: { Enabled: false }
+Style/StringLiterals: { EnforcedStyle: single_quotes }
+Metrics/MethodLength: { Max: 30 }
+Metrics/ModuleLength: { Max: 120 }
+Metrics/AbcSize: { Max: 45 }
+Metrics/CyclomaticComplexity: { Max: 16 }
+Metrics/PerceivedComplexity: { Max: 16 }
+Metrics/ClassLength: { Max: 200 }
+Metrics/ParameterLists: { Enabled: false }
+Metrics/BlockLength: { Exclude: [spec/**/*, Rakefile] }
+Style/ClassAndModuleChildren: { Enabled: false }
+Naming/PredicateMethod: { Enabled: false }
+Style/OneClassPerFile: { Enabled: false }
+Style/SafeNavigationChainLength: { Enabled: false }
+Naming/MethodParameterName: { Enabled: false }
+Style/MultilineBlockChain: { Exclude: [spec/**/*] }
+Layout/LineLength: { Max: 120, Exclude: [spec/**/*] }
+Style/StringConcatenation: { Exclude: [spec/**/*] }
