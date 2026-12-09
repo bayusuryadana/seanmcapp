@@ -5,7 +5,7 @@ import UploadFileIcon from '@mui/icons-material/UploadFile'
 import VisibilityIcon from '@mui/icons-material/Visibility'
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff'
 import { api, type ProgressPoint, type Stock, type StockSummary } from '../../api'
-import { useApi } from '../../useApi'
+import { useApi, useSend } from '../../useApi'
 import { StatCard, Title } from '../../components/ui'
 import { MASK, changeColor, signed, signedPercent } from '../../lib/format'
 import { STOCK_POOL, gapVsIndex, investedPercent, sinceBuyTotals, totalBought } from '../../lib/stock'
@@ -21,8 +21,6 @@ const hideOnMobile = { display: { xs: 'none', sm: 'inline' } }
 export const StockPage = () => {
   // 'all' is since-buy with no index comparison; the others are fixed windows.
   const [period, setPeriod] = useState('all')
-  const [refreshing, setRefreshing] = useState(false)
-  const [failure, setFailure] = useState('')
   const [hidden, setHidden] = useState(false)
   const [dialog, setDialog] = useState<{ stock?: Stock; owned?: boolean } | 'import' | null>(null)
 
@@ -30,21 +28,8 @@ export const StockPage = () => {
   const summary = useApi<StockSummary>(period === 'all' ? null : `/api/stocks/summary?period=${period}`)
   const progression = useApi<ProgressPoint[]>(period === 'all' || period === '1d' ? null : `/api/stocks/progression?period=${period}`)
 
-  const reloadAll = () => { stocks.reload(); summary.reload(); progression.reload() }
-  const saved = () => { setDialog(null); reloadAll() }
-
-  const refresh = async () => {
-    setRefreshing(true)
-    setFailure('')
-    try {
-      await api.post('/api/stocks/refresh')
-      reloadAll()
-    } catch {
-      setFailure('Failed to refresh prices!')
-    } finally {
-      setRefreshing(false)
-    }
-  }
+  const refresh = useSend(() => api.post('/api/stocks/refresh'), '/api/stocks')
+  const refreshing = refresh.isPending
 
   const list = stocks.data ?? []
   const portfolio = list.filter((s) => s.status)
@@ -63,7 +48,7 @@ export const StockPage = () => {
 
   return (
     <Container maxWidth="lg" sx={{ my: { xs: 2, sm: 4 }, px: { xs: 2, sm: 3 } }}>
-      {(stocks.error || failure) && <Alert severity="error" sx={{ mb: 2 }}>{failure || 'Data failed to fetch/parse!'}</Alert>}
+      {(stocks.error || refresh.isError) && <Alert severity="error" sx={{ mb: 2 }}>{refresh.isError ? 'Failed to refresh prices!' : 'Data failed to fetch/parse!'}</Alert>}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 2 }}>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.5, flexGrow: 1 }}>
           <Button size="small" variant={overall ? 'contained' : 'outlined'} onClick={() => setPeriod('all')}>Overall</Button>
@@ -74,7 +59,7 @@ export const StockPage = () => {
           <Typography variant="caption" color="text.secondary" sx={{ ...hideOnMobile, whiteSpace: 'nowrap' }}>Showing: {overall ? 'Overall (since buy)' : period.toUpperCase()}</Typography>
           <IconButton aria-label={hidden ? 'Show money values' : 'Hide money values'} onClick={() => setHidden((h) => !h)}>{hidden ? <VisibilityIcon /> : <VisibilityOffIcon />}</IconButton>
           <Button size="small" variant="outlined" aria-label="Import" startIcon={<UploadFileIcon />} onClick={() => setDialog('import')}><Box component="span" sx={hideOnMobile}>Import</Box></Button>
-          <Button size="small" variant="contained" disabled={refreshing} onClick={refresh} startIcon={refreshing ? <CircularProgress size={18} color="inherit" /> : <RefreshIcon />}>
+          <Button size="small" variant="contained" disabled={refreshing} onClick={() => refresh.mutate()} startIcon={refreshing ? <CircularProgress size={18} color="inherit" /> : <RefreshIcon />}>
             <Box component="span" sx={hideOnMobile}>{refreshing ? 'Refreshing...' : 'Refresh prices'}</Box>
           </Button>
         </Stack>
@@ -127,8 +112,8 @@ export const StockPage = () => {
           <StockTable rows={wishlist} owned={false} onEdit={(stock) => setDialog({ stock })} />
         </Paper>
       </Stack>
-      {dialog === 'import' ? <ImportDialog onClose={() => setDialog(null)} onApplied={reloadAll} />
-        : dialog && <StockDialog stock={dialog.stock} owned={dialog.owned} onClose={() => setDialog(null)} onSaved={saved} />}
+      {dialog === 'import' ? <ImportDialog onClose={() => setDialog(null)} />
+        : dialog && <StockDialog stock={dialog.stock} owned={dialog.owned} onClose={() => setDialog(null)} onSaved={() => setDialog(null)} />}
     </Container>
   )
 }

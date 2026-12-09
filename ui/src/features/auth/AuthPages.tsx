@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { Alert, AppBar, Avatar, BottomNavigation, BottomNavigationAction, Box, Button, Paper, TextField, Toolbar, Typography } from '@mui/material'
 import DashboardIcon from '@mui/icons-material/Dashboard'
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
@@ -8,6 +9,7 @@ import ShowChartIcon from '@mui/icons-material/ShowChart'
 import { api, ApiError } from '../../api'
 import { setToken, useAuth } from '../../auth'
 import { Logo } from '../../components/ui'
+import { useSend } from '../../useApi'
 
 const TABS = [
   { label: 'Dashboard', path: '/wallet', icon: <DashboardIcon /> },
@@ -23,6 +25,7 @@ const HomeLink = () => (
 export const LoginPage = () => {
   const token = useAuth()
   const [error, setError] = useState('')
+  const login = useSend((password: string) => api.post<{ token: string }>('/api/session', { password }))
 
   if (token) return <Navigate to="/wallet" />
 
@@ -30,7 +33,7 @@ export const LoginPage = () => {
     event.preventDefault()
     const password = String(new FormData(event.currentTarget).get('password') ?? '')
     try {
-      setToken((await api.post<{ token: string }>('/api/session', { password })).token)
+      setToken((await login.mutateAsync(password)).token)
     } catch (e) {
       setError(e instanceof ApiError && e.status === 401 ? 'Salah password goblok!' : 'Gatau nih gabisanya kenapa tot!')
     }
@@ -59,6 +62,9 @@ export const WalletLayout = () => {
   const token = useAuth()
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const client = useQueryClient()
+  // Logging out, or an expired session, must not leave the previous data in the cache.
+  useEffect(() => { if (!token) client.clear() }, [token, client])
   if (!token) return <Navigate to="/wallet/login" />
 
   return (

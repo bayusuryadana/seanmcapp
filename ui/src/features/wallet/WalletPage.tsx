@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Alert, Box, Container, Grid2 as Grid, Paper, Typography } from '@mui/material'
 import { api, ApiError, type Dashboard, type Wallet } from '../../api'
-import { useApi } from '../../useApi'
+import { useApi, useSend } from '../../useApi'
 import { StatCard, Title } from '../../components/ui'
 import { FormDialog } from '../../components/FormDialog'
 import { toMonth, monthTitle } from '../../lib/format'
@@ -14,20 +14,19 @@ const paper = { p: 2, display: 'flex', flexDirection: 'column' } as const
 
 export const WalletPage = () => {
   const [month, setMonth] = useState(() => toMonth(new Date()))
-  const { data, error, reload } = useApi<Dashboard>(`/api/wallets?month=${month}`)
+  const { data, error, stale } = useApi<Dashboard>(`/api/wallets?month=${month}`, { keepPrevious: true })
+  const template = useSend((body: { month: number }) => api.post<{ inserted: number; skipped: number }>('/api/wallet-templates/apply', body), '/api/wallets')
   const [dialog, setDialog] = useState<{ wallet?: Wallet } | 'template' | null>(null)
   const [notice, setNotice] = useState('')
 
-  const saved = () => { setDialog(null); reload() }
-
   const applyTemplate = async () => {
     try {
-      const { inserted, skipped } = await api.post<{ inserted: number; skipped: number }>('/api/wallet-templates/apply', { month })
+      const { inserted, skipped } = await template.mutateAsync({ month })
       setNotice(inserted === 0 ? 'Nothing to add, all entries already exist' : `Added ${inserted} ${inserted === 1 ? 'entry' : 'entries'}, skipped ${skipped} ${skipped === 1 ? 'duplicate' : 'duplicates'}`)
     } catch (e) {
       throw new Error(e instanceof ApiError && e.status === 404 ? 'No templates configured' : 'Failed to apply template!')
     }
-    saved()
+    setDialog(null)
   }
 
   const total = data?.allocations.reduce((sum, a) => ({ expense: sum.expense + a.expense, alloc: sum.alloc + a.alloc }), { expense: 0, alloc: 0 })
@@ -36,7 +35,7 @@ export const WalletPage = () => {
     <Container maxWidth="lg" sx={{ my: { xs: 2, sm: 4 }, px: { xs: 2, sm: 3 } }}>
       {error && <Alert severity="error" sx={{ mb: 2 }}>Data failed to fetch/parse!</Alert>}
       {notice && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice('')}>{notice}</Alert>}
-      <Grid container spacing={3}>
+      <Grid container spacing={3} sx={{ opacity: stale ? 0.6 : 1, transition: 'opacity 0.2s' }}>
         {/* Summary column: left on desktop, below the detail on mobile */}
         <Grid size={{ xs: 12, md: 4 }} sx={{ order: { xs: 2, md: 1 } }}>
           <Grid container spacing={2}>
@@ -74,7 +73,7 @@ export const WalletPage = () => {
         <FormDialog title="Add Template" submitLabel="Add" fields={[]} initial={{}} onClose={() => setDialog(null)} onSubmit={applyTemplate}>
           <Alert severity="info">Add template entries to <b>{monthTitle(month)}</b>? Entries that already exist will be skipped.</Alert>
         </FormDialog>
-      ) : dialog && <WalletDialog month={month} wallet={dialog.wallet} onClose={() => setDialog(null)} onSaved={saved} />}
+      ) : dialog && <WalletDialog month={month} wallet={dialog.wallet} onClose={() => setDialog(null)} onSaved={() => setDialog(null)} />}
     </Container>
   )
 }

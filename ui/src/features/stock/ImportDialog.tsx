@@ -2,6 +2,7 @@ import { useState, type ChangeEvent } from 'react'
 import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogContent, DialogTitle, IconButton, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
+import { useSend } from '../../useApi'
 import { api, type ImportAction, type ImportPreview, type ImportResult, type ImportRow } from '../../api'
 
 const ACTIONS: Record<ImportAction, { label: string; color: 'success' | 'warning' | 'error' | 'info' }> = {
@@ -14,10 +15,12 @@ const ACTIONS: Record<ImportAction, { label: string; color: 'success' | 'warning
 
 const price = (value: number) => value.toLocaleString('en-US')
 
-interface Props { onClose: () => void; onApplied: () => void }
+interface Props { onClose: () => void }
 
 // Upload the quarterly PDF, review the planned changes, then apply the ticked rows.
-export const ImportDialog = ({ onClose, onApplied }: Props) => {
+export const ImportDialog = ({ onClose }: Props) => {
+  const previewFile = useSend((form: FormData) => api.post<ImportPreview>('/api/stocks/import/preview', form))
+  const applyRows = useSend((body: { rows: unknown[] }) => api.post<ImportResult>('/api/stocks/import', body), '/api/stocks')
   const [rows, setRows] = useState<ImportRow[]>([])
   const [skipped, setSkipped] = useState(0)
   const [selected, setSelected] = useState(new Set<string>())
@@ -46,7 +49,7 @@ export const ImportDialog = ({ onClose, onApplied }: Props) => {
     form.append('file', file)
     setResult(undefined)
     run(async () => {
-      const preview = await api.post<ImportPreview>('/api/stocks/import/preview', form)
+      const preview = await previewFile.mutateAsync(form)
       setRows(preview.rows)
       setSkipped(preview.skipped)
       // Rows with a warning are not ticked by default.
@@ -61,9 +64,8 @@ export const ImportDialog = ({ onClose, onApplied }: Props) => {
 
   const apply = () => run(async () => {
     const body = { rows: chosen.map((r) => ({ name: r.name, action: r.action, best_price: r.new_best, fair_price: r.new_fair })) }
-    setResult(await api.post<ImportResult>('/api/stocks/import', body))
+    setResult(await applyRows.mutateAsync(body))
     setRows([])
-    onApplied()
   })
 
   return (

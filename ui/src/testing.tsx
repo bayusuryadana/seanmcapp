@@ -2,6 +2,8 @@ import type { ReactElement } from 'react'
 import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '@mui/material'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createQueryClient } from './queryClient'
 import { theme } from './theme'
 
 type Reply = unknown | ((init: RequestInit) => unknown)
@@ -22,5 +24,10 @@ export const mockApi = (routes: Record<string, Reply>) => {
   return calls
 }
 
+// Every render gets its own cache, without retries or staleness, so tests do not leak data into each other.
 export const renderPage = (ui: ReactElement, path = '/') =>
-  render(<ThemeProvider theme={theme}><MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter></ThemeProvider>)
+  render(
+    <QueryClientProvider client={createQueryClient({ retry: false, staleTime: 0 })}>
+      <ThemeProvider theme={theme}><MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter></ThemeProvider>
+    </QueryClientProvider>,
+  )
