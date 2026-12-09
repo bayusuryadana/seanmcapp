@@ -3,7 +3,7 @@
 require_relative 'db'
 require_relative 'errors'
 
-# The wallet ledger: one row per entry, with a monthly dashboard computed from all rows.
+# The wallet ledger: one row per entry, with a monthly dashboard aggregated in SQL.
 module Wallets
   EXPENSE_CATEGORIES = ['Daily', 'Rent', 'Travel', 'Fashion', 'IT Stuff', 'Misc', 'Wellness', 'Funding'].freeze
   IDR_PER_SGD = 12_700
@@ -21,14 +21,13 @@ module Wallets
   end
 
   def dashboard(month)
-    wallets = DB[:wallets].select(*COLUMNS).order(:id).all
+    sums = totals(month)
     {
-      chart: { balance: balance_history(wallets, month) },
-      allocations: allocations(wallets, month / 100),
-      savings: { dbs: total(wallets, 'DBS') { |w| w[:done] }, bca: total(wallets, 'BCA') { |w| w[:done] } },
-      planned: { sgd: total(wallets, 'DBS') { |w| month >= w[:date] },
-                 idr: total(wallets, 'BCA') { |w| month >= w[:date] } },
-      detail: wallets.select { |w| w[:date] == month }
+      chart: { balance: balance_history(month) },
+      allocations: allocations(month / 100),
+      savings: { dbs: sums[:dbs_saved], bca: sums[:bca_saved] },
+      planned: { sgd: sums[:dbs_planned], idr: sums[:bca_planned] },
+      detail: DB[:wallets].select(*COLUMNS).where(date: month).order(:id).all
     }
   end
 
@@ -65,30 +64,44 @@ module Wallets
 
   def row(input) = input.slice(*(COLUMNS - [:id]).map(&:to_s)).transform_keys(&:to_sym)
 
+  # Per account: everything done so far (saved) and every entry up to `month` (planned).
+  def totals(month)
+    DB.fetch(<<~SQL, month: month).first
+      SELECT
+        COALESCE(SUM(amount) FILTER (WHERE account = 'DBS' AND done), 0) AS dbs_saved,
+        COALESCE(SUM(amount) FILTER (WHERE account = 'BCA' AND done), 0) AS bca_saved,
+        COALESCE(SUM(amount) FILTER (WHERE account = 'DBS' AND date <= :month), 0) AS dbs_planned,
+        COALESCE(SUM(amount) FILTER (WHERE account = 'BCA' AND date <= :month), 0) AS bca_planned
+      FROM wallets
+    SQL
+  end
+
   # The DBS balance after each month, cumulative, for the last months up to `month`, newest first.
-  def balance_history(wallets, month)
-    sums = wallets.select { |w| w[:account] == 'DBS' && w[:date] <= month }
-                  .group_by { |w| w[:date] }.transform_values { |ws| ws.sum { |w| w[:amount] } }
-    running = 0
-    sums.sort.map { |date, sum| { date: date, sum: running += sum } }.last(CHART_MONTHS).reverse
+  def balance_history(month)
+    DB.fetch(<<~SQL, month: month, months: CHART_MONTHS).all
+      SELECT date, sum FROM (
+        SELECT date, CAST(SUM(SUM(amount)) OVER (ORDER BY date) AS bigint) AS sum
+        FROM wallets
+        WHERE account = 'DBS' AND date <= :month
+        GROUP BY date
+      ) running
+      ORDER BY date DESC
+      LIMIT :months
+    SQL
   end
 
-  # Year-to-date expense per category (in SGD) next to its allocation.
-  def allocations(wallets, year)
+  # Year-to-date expense per category (in SGD) next to its allocation. BCA rows are converted one by one,
+  # truncating towards zero, which is what integer division does in Postgres.
+  def allocations(year)
     allocated = DB[:allocations].to_hash(:category, :amount)
-    spent = Hash.new(0)
-    wallets.each do |w|
-      next unless w[:done] && w[:date] / 100 == year && EXPENSE_CATEGORIES.include?(w[:category])
-
-      case w[:account]
-      when 'DBS' then spent[w[:category]] -= w[:amount]
-      when 'BCA' then spent[w[:category]] -= (w[:amount] / IDR_PER_SGD.to_f).truncate
-      end
-    end
-    EXPENSE_CATEGORIES.map { |c| { name: c, expense: spent[c], alloc: allocated[c] || 0 } }
-  end
-
-  def total(wallets, account, &filter)
-    wallets.select { |w| w[:account] == account && filter.call(w) }.sum { |w| w[:amount] }
+    params = { from: (year * 100) + 1, to: (year * 100) + 12, categories: EXPENSE_CATEGORIES, rate: IDR_PER_SGD }
+    spent = DB.fetch(<<~SQL, params)
+      SELECT category, CAST(-SUM(CASE account WHEN 'DBS' THEN amount ELSE amount / :rate END) AS bigint) AS spent
+      FROM wallets
+      WHERE done AND account IN ('DBS', 'BCA') AND date BETWEEN :from AND :to AND category IN :categories
+      GROUP BY category
+    SQL
+              .to_hash(:category, :spent)
+    EXPENSE_CATEGORIES.map { |c| { name: c, expense: spent[c] || 0, alloc: allocated[c] || 0 } }
   end
 end

@@ -1,6 +1,6 @@
 -- Tables the app uses. Production already has them; the specs load this file into a local database.
 CREATE TABLE IF NOT EXISTS wallets (
-  id       serial,
+  id       serial PRIMARY KEY,
   date     integer NOT NULL, -- YYYYMM
   name     varchar NOT NULL,
   category varchar NOT NULL,
@@ -9,6 +9,10 @@ CREATE TABLE IF NOT EXISTS wallets (
   done     boolean NOT NULL,
   account  varchar NOT NULL
 );
+-- The dashboard filters by month (detail, year to date) and sums per account up to a month (balance, planned).
+-- On production run them once with CREATE INDEX CONCURRENTLY to avoid blocking writes.
+CREATE INDEX IF NOT EXISTS wallets_date_idx ON wallets (date);
+CREATE INDEX IF NOT EXISTS wallets_account_date_idx ON wallets (account, date) INCLUDE (amount, done);
 
 CREATE TABLE IF NOT EXISTS allocations (
   category varchar PRIMARY KEY,

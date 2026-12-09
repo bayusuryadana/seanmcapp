@@ -1,4 +1,5 @@
 import { api, type Stock } from '../../api'
+import { useSend } from '../../useApi'
 import { FormDialog, type Field, type Values } from '../../components/FormDialog'
 
 const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD in local time
@@ -40,6 +41,8 @@ interface Props {
 export const StockDialog = ({ stock, owned: startOwned = false, onClose, onSaved }: Props) => {
   const edit = Boolean(stock)
   const fields = FIELDS.map((f) => (f.name === 'name' ? { ...f, disabled: edit } : f))
+  const save = useSend((body: ReturnType<typeof payload>) => (edit ? api.put(`/api/stocks/${stock!.name}`, body) : api.post('/api/stocks', body)), '/api/stocks')
+  const remove = useSend(() => api.delete(`/api/stocks/${stock!.name}`), '/api/stocks')
   const total = (v: Values) => owned(v) && v.buy_price != null && v.lot != null ? ` = ${(Number(v.buy_price) * Number(v.lot) * 100).toLocaleString()}` : ''
   return (
     <FormDialog
@@ -52,13 +55,13 @@ export const StockDialog = ({ stock, owned: startOwned = false, onClose, onSaved
       onClose={onClose}
       onSubmit={async (v) => {
         try {
-          await (edit ? api.put(`/api/stocks/${stock!.name}`, payload(v)) : api.post('/api/stocks', payload(v)))
+          await save.mutateAsync(payload(v))
         } catch (e) {
           throw new Error(`Failed to ${edit ? 'update' : 'create'}!`, { cause: e })
         }
         onSaved()
       }}
-      onDelete={stock && (async () => { await api.delete(`/api/stocks/${stock.name}`); onSaved() })}
+      onDelete={stock && (async () => { await remove.mutateAsync(); onSaved() })}
     />
   )
 }

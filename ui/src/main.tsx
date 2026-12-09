@@ -1,8 +1,10 @@
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { CssBaseline, ThemeProvider } from '@mui/material'
 import { theme } from './theme'
+import { createQueryClient } from './queryClient'
 import { HomePage } from './features/home/HomePage'
 import { ResumePage } from './features/resume/ResumePage'
 import { LoginPage, WalletLayout } from './features/auth/AuthPages'
@@ -16,6 +18,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   })
 }
 
+const queryClient = createQueryClient()
+
 const router = createBrowserRouter([
   { path: '/', element: <HomePage /> },
   { path: '/resume', element: <ResumePage /> },
@@ -25,9 +29,11 @@ const router = createBrowserRouter([
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <RouterProvider router={router} />
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <RouterProvider router={router} />
+      </ThemeProvider>
+    </QueryClientProvider>
   </StrictMode>,
 )

@@ -1,4 +1,5 @@
 import { api, type Wallet } from '../../api'
+import { useSend } from '../../useApi'
 import { FormDialog, type Field, type Values } from '../../components/FormDialog'
 
 const CATEGORIES = ['Bonus', 'Daily', 'Fashion', 'Funding', 'IT Stuff', 'Misc', 'ROI', 'Rent', 'Salary', 'Temp', 'Transfer', 'Travel', 'Wellness', 'Zakat']
@@ -22,13 +23,14 @@ interface Props {
 }
 
 export const WalletDialog = ({ month, wallet, onClose, onSaved }: Props) => {
+  const saveEntry = useSend((body: Values) => (wallet ? api.put(`/api/wallets/${wallet.id}`, body) : api.post('/api/wallets', body)), '/api/wallets')
+  const removeEntry = useSend(() => api.delete(`/api/wallets/${wallet!.id}`), '/api/wallets')
   const save = async (values: Values) => {
-    const body = { ...values, date: month }
-    await (wallet ? api.put(`/api/wallets/${wallet.id}`, body) : api.post('/api/wallets', body))
+    await saveEntry.mutateAsync({ ...values, date: month })
     onSaved()
   }
   const remove = async () => {
-    await api.delete(`/api/wallets/${wallet!.id}`)
+    await removeEntry.mutateAsync()
     onSaved()
   }
   return (

@@ -62,6 +62,20 @@ RSpec.describe Wallets do
       expect(names.map { |a| a[:alloc] }.uniq).to eq [0]
     end
 
+    it 'returns zeros and no rows for an empty ledger' do
+      dash = described_class.dashboard(202_401)
+      expect(dash).to include(chart: { balance: [] }, savings: { dbs: 0, bca: 0 }, planned: { sgd: 0, idr: 0 }, detail: [])
+    end
+
+    it 'keeps the running balance across a year boundary and counts expenses per year' do
+      add(date: 202_312, amount: 100)
+      add(date: 202_401, amount: -10)
+      add(date: 202_312, amount: -40)
+      dash = described_class.dashboard(202_401)
+      expect(dash[:chart][:balance]).to eq [{ date: 202_401, sum: 50 }, { date: 202_312, sum: 60 }]
+      expect(dash[:allocations].first[:expense]).to eq 10
+    end
+
     it 'returns the entries of the month as detail' do
       add(date: 202_401, amount: 1, name: 'a')
       add(date: 202_402, amount: 2, name: 'b')
