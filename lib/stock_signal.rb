@@ -46,6 +46,35 @@ module StockSignal
     sections.join("\n\n")
   end
 
+  # The day's move of every owned stock, then the portfolio against the index. `holdings` are
+  # { name:, price:, change:, percentage: } (the last three nil without history); `total` and `index`
+  # are the day's percentages, nil when unknown. Empty when nothing is owned.
+  def daily_update(date, holdings, total: nil, index: nil)
+    return '' if holdings.empty?
+
+    lines = holdings.map { |h| holding_line(h) }
+    lines << "Portfolio today: #{arrow(total)} (JKSE #{arrow(index)})" if total && index
+    lines << "Portfolio today: #{arrow(total)}" if total && !index
+    "📊 Daily Update · #{date.strftime('%a %-d %b')}\n💼 Holdings\n#{lines.join("\n")}"
+  end
+
+  # The update on top, the alerts below under their own heading.
+  def message(update, alerts)
+    alerts = "🔔 Alerts\n#{alerts}" unless alerts.empty?
+    [update, alerts].reject(&:empty?).join("\n\n")
+  end
+
+  def holding_line(holding)
+    price = holding[:price] && thousands(holding[:price].round)
+    return "• #{holding[:name]}  n/a" unless price && holding[:percentage]
+
+    "• #{holding[:name]}  #{price}  #{arrow(holding[:percentage])} (#{format('%+d', holding[:change].round)})"
+  end
+
+  def arrow(percentage) = "#{percentage.negative? ? '▼' : '▲'} #{format('%+.1f%%', percentage)}"
+
+  def thousands(number) = number.to_s.reverse.scan(/\d{1,3}/).join(',').reverse
+
   def change_from_buy(stock)
     buy = stock[:buy_price].to_i
     return '' unless stock[:current_price] && buy.positive?

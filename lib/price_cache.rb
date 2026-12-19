@@ -32,8 +32,19 @@ class PriceCache
     [history.last.close, history[index].close, history[index].date]
   end
 
+  # Whether the symbol has a close for `day`, i.e. the market traded and the fetch succeeded.
+  def traded_on?(symbol, day) = get(symbol).last&.date == day
+
   # The close of the last trading day on or before `day`.
   def price_at(symbol, day) = self.class.price_at_or_before(get(symbol), day)
+
+  # { name:, price:, change:, percentage: } for the last day; only the name without enough history.
+  def day_move(symbol)
+    latest, previous = prices(symbol, '1d')
+    { name: symbol, price: latest, change: latest - previous, percentage: (latest - previous) / previous * 100 }
+  rescue Unavailable
+    { name: symbol }
+  end
 
   def self.price_at_or_before(history, day)
     history.reverse_each { |p| return p.close if p.date <= day }

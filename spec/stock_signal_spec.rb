@@ -44,4 +44,33 @@ RSpec.describe StockSignal do
       expect(described_class.alert([{ name: 'X', signal: 'hold' }])).to eq ''
     end
   end
+
+  describe '.daily_update' do
+    let(:date) { Date.new(2026, 12, 19) }
+
+    it 'lists the day move of each holding and the portfolio against the index' do
+      holdings = [{ name: 'BBCA', price: 9_250.0, change: 110.0, percentage: 1.2 },
+                  { name: 'TLKM', price: 3_100.0, change: -25.0, percentage: -0.8 },
+                  { name: 'GOTO' }]
+      expect(described_class.daily_update(date, holdings, total: 0.4, index: -0.2)).to eq(
+        "📊 Daily Update · Sat 19 Dec\n💼 Holdings\n• BBCA  9,250  ▲ +1.2% (+110)\n" \
+        "• TLKM  3,100  ▼ -0.8% (-25)\n• GOTO  n/a\nPortfolio today: ▲ +0.4% (JKSE ▼ -0.2%)"
+      )
+    end
+
+    it 'leaves out the total line when unknown and is empty without holdings' do
+      holdings = [{ name: 'BBCA', price: 100.0, change: 0.0, percentage: 0.0 }]
+      expect(described_class.daily_update(date, holdings)).not_to include('Portfolio today')
+      expect(described_class.daily_update(date, [])).to eq ''
+    end
+  end
+
+  describe '.message' do
+    it 'puts the alerts under their own heading below the update' do
+      expect(described_class.message('UPDATE', 'ALERT')).to eq "UPDATE\n\n🔔 Alerts\nALERT"
+      expect(described_class.message('UPDATE', '')).to eq 'UPDATE'
+      expect(described_class.message('', 'ALERT')).to eq "🔔 Alerts\nALERT"
+      expect(described_class.message('', '')).to eq ''
+    end
+  end
 end
