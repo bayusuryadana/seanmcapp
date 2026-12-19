@@ -96,10 +96,15 @@ class Stocks
     all
   end
 
-  # The scheduled job: refresh, then send an alert when something needs attention.
+  # The scheduled job: refresh, then send the daily update with any alerts as one message.
+  # Nothing is sent when the Indonesian market did not trade today (weekend or holiday).
   def run
     refresh
-    message = StockSignal.alert(all)
+    return LOG.info('market closed today, nothing sent') unless @cache.traded_on?(INDEX, jakarta_today)
+
+    stocks = all
+    update = daily_update(stocks)
+    message = StockSignal.message(update, StockSignal.alert(stocks))
     @telegram.send_message(@chat_id, message) unless message.empty?
   end
 
@@ -149,6 +154,20 @@ class Stocks
   end
 
   private
+
+  # The index only has a close for today once the market has traded. A failed fetch (already logged
+  # by `refresh`) leaves it stale, so that skips the message too.
+  def jakarta_today = Time.now.getlocal('+07:00').to_date
+
+  def daily_update(stocks)
+    holdings = stocks.select { |s| s[:status] }.map { |s| @cache.day_move(s[:name]) }
+    summary = summary('1d')
+    StockSignal.daily_update(jakarta_today, holdings, total: summary[:portfolio][:percentage],
+                                                      index: summary[:jkse][:percentage])
+  rescue Unavailable
+    LOG.warn('no portfolio total in the daily update')
+    StockSignal.daily_update(jakarta_today, holdings)
+  end
 
   def row(input)
     name = input['name'].to_s.strip.upcase

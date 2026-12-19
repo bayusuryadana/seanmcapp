@@ -157,16 +157,59 @@ RSpec.describe Stocks do
   end
 
   describe '#run' do
-    it 'sends the alert when something needs attention' do
+    let(:jakarta_today) { Time.now.getlocal('+07:00').to_date }
+
+    def series_to(date, *closes) = closes.each_with_index.map { |c, i| Price.new(date - (closes.size - 1 - i), c.to_f) }
+
+    it 'sends the update with the alerts as one message' do
       service.create(input('name' => 'BUYZ', 'best_price' => 500))
-      allow(yahoo).to receive(:stock_history).and_return(series(400, 400))
-      allow(yahoo).to receive(:index_history).and_return(series(1, 2))
+      service.create(input('name' => 'OWND', 'status' => true, 'lot' => 1, 'buy_price' => 100, 'fair_price' => 1000))
+      service.create(input('name' => 'NOHI', 'status' => true, 'lot' => 1, 'buy_price' => 100, 'fair_price' => 1000))
+      allow(yahoo).to receive(:stock_history).with('BUYZ').and_return(series_to(jakarta_today, 400, 400))
+      allow(yahoo).to receive(:stock_history).with('OWND').and_return(series_to(jakarta_today, 1_000, 1_010))
+      allow(yahoo).to receive(:stock_history).with('NOHI').and_raise('boom')
+      allow(yahoo).to receive(:index_history).and_return(series_to(jakarta_today, 7_000, 7_070))
       service.run
-      expect(telegram).to have_received(:send_message).with(7, "📉 Wishlist\n• BUYZ hitting best price")
+      expect(telegram).to have_received(:send_message).with(7, <<~TEXT.chomp)
+        📊 Daily Update · #{jakarta_today.strftime('%a %-d %b')}
+        💼 Holdings
+        • NOHI  n/a
+        • OWND  1,010  ▲ +1.0% (+10)
+
+        🔔 Alerts
+        📉 Wishlist
+        • BUYZ hitting best price
+
+        💼 Portfolio
+        • OWND: time to sell (+910.0% from buy)
+      TEXT
     end
 
-    it 'stays quiet otherwise' do
-      allow(yahoo).to receive(:index_history).and_return(series(1, 2))
+    it 'sends only the update when nothing needs attention' do
+      service.create(input('name' => 'OWND', 'status' => true, 'lot' => 1, 'buy_price' => 1_000, 'fair_price' => 2_000))
+      allow(yahoo).to receive(:stock_history).and_return(series_to(jakarta_today, 1_010, 990))
+      allow(yahoo).to receive(:index_history).and_return(series_to(jakarta_today, 100, 99))
+      service.run
+      expect(telegram).to have_received(:send_message).with(7, a_string_including('▼ -2.0% (-20)')
+        .and(a_string_including('JKSE ▼ -1.0%')).and(satisfy { |t| !t.include?('Alerts') }))
+    end
+
+    it 'sends nothing when the market did not trade today' do
+      service.create(input('name' => 'OWND', 'status' => true, 'lot' => 1, 'buy_price' => 100))
+      allow(yahoo).to receive(:stock_history).and_return(series_to(jakarta_today - 1, 100, 110))
+      allow(yahoo).to receive(:index_history).and_return(series_to(jakarta_today - 1, 1, 2))
+      service.run
+      expect(telegram).not_to have_received(:send_message)
+    end
+
+    it 'sends nothing when the index could not be fetched' do
+      allow(yahoo).to receive(:index_history).and_raise('down')
+      service.run
+      expect(telegram).not_to have_received(:send_message)
+    end
+
+    it 'stays quiet when nothing is owned and nothing needs attention' do
+      allow(yahoo).to receive(:index_history).and_return(series_to(jakarta_today, 1, 2))
       service.run
       expect(telegram).not_to have_received(:send_message)
     end
