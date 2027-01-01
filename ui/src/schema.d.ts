@@ -533,7 +533,11 @@ export interface components {
             category: string;
             currency: string;
             amount: number;
-            done: boolean;
+            /**
+             * @description on_cc is charged to the credit card but not deducted yet (display only, not in savings)
+             * @enum {string}
+             */
+            status: "planned" | "on_cc" | "done";
             account: string;
         };
         Wallet: components["schemas"]["WalletInput"] & {

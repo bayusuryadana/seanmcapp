@@ -8,7 +8,8 @@ export interface Field {
   name: string
   label: string
   type?: 'text' | 'number' | 'date' | 'select' | 'switch' | 'check'
-  options?: string[]
+  // Plain strings, or a stored value with a different label.
+  options?: (string | { value: string; label: string })[]
   // Half width (two fields per row).
   half?: boolean
   disabled?: boolean
@@ -73,7 +74,7 @@ export const FormDialog = ({ title, fields, initial, onClose, onSubmit, onDelete
         <>
           <InputLabel id={`${field.name}-label`}>{field.label}</InputLabel>
           <Select required fullWidth variant="standard" labelId={`${field.name}-label`} name={field.name} value={value ?? ''} onChange={(e) => set(field.name, e.target.value)}>
-            {field.options!.map((o) => <MenuItem key={o} value={o}>{o}</MenuItem>)}
+            {field.options!.map((o) => { const { value, label } = typeof o === 'string' ? { value: o, label: o } : o; return <MenuItem key={value} value={value}>{label}</MenuItem> })}
           </Select>
         </>
       )

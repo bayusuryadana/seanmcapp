@@ -4,6 +4,7 @@ import AddIcon from '@mui/icons-material/Add'
 import ArrowLeftIcon from '@mui/icons-material/ArrowLeft'
 import ArrowRightIcon from '@mui/icons-material/ArrowRight'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import CreditCardIcon from '@mui/icons-material/CreditCard'
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd'
 import type { Dashboard, Wallet } from '../../api'
 import { DataTable, type Column } from '../../components/DataTable'
@@ -18,14 +19,15 @@ const COLUMNS: Column<Wallet>[] = [
   {
     key: 'name', header: 'Name',
     render: (w) => (
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: w.done ? 'text.secondary' : 'text.primary', textDecoration: w.done ? 'line-through' : 'none' }}>
-        {w.done && <CheckCircleIcon aria-label="done" color="success" sx={{ fontSize: '1rem' }} />}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: w.status === 'done' ? 'text.secondary' : 'text.primary', textDecoration: w.status === 'done' ? 'line-through' : 'none' }}>
+        {w.status === 'done' && <CheckCircleIcon aria-label="done" color="success" sx={{ fontSize: '1rem' }} />}
+        {w.status === 'on_cc' && <CreditCardIcon aria-label="on credit card" color="warning" sx={{ fontSize: '1rem' }} />}
         {w.name}
       </Box>
     ),
   },
-  { key: 'category', header: 'Category', render: (w) => <Chip size="small" variant="outlined" label={w.category} sx={{ height: 22, fontSize: '0.7rem', color: w.done ? 'text.secondary' : 'text.primary' }} /> },
-  { key: 'amount', header: 'Amount', align: 'right', render: (w) => w.amount.toLocaleString(), sx: (w) => ({ color: w.done ? 'text.secondary' : 'text.primary' }) },
+  { key: 'category', header: 'Category', render: (w) => <Chip size="small" variant="outlined" label={w.category} sx={{ height: 22, fontSize: '0.7rem', color: w.status === 'done' ? 'text.secondary' : 'text.primary' }} /> },
+  { key: 'amount', header: 'Amount', align: 'right', render: (w) => w.amount.toLocaleString(), sx: (w) => ({ color: w.status === 'done' ? 'text.secondary' : 'text.primary' }) },
 ]
 
 interface Props {

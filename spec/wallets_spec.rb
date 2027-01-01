@@ -3,9 +3,9 @@
 require 'wallets'
 
 RSpec.describe Wallets do
-  def add(date:, amount:, account: 'DBS', category: 'Daily', done: true, name: 'x', currency: 'SGD')
+  def add(date:, amount:, account: 'DBS', category: 'Daily', status: 'done', name: 'x', currency: 'SGD')
     DB[:wallets].insert(date: date, name: name, category: category, currency: currency,
-                        amount: amount, done: done, account: account)
+                        amount: amount, status: status, account: account)
   end
 
   describe '.month!' do
@@ -34,13 +34,22 @@ RSpec.describe Wallets do
 
     it 'sums savings from done rows and planned from every row up to the month' do
       add(date: 202_401, amount: 100)
-      add(date: 202_402, amount: 50, done: false)
-      add(date: 202_403, amount: 7, done: false)
+      add(date: 202_402, amount: 50, status: 'planned')
+      add(date: 202_403, amount: 7, status: 'planned')
       add(date: 202_401, amount: 1_000_000, account: 'BCA', currency: 'IDR')
       add(date: 202_402, amount: 5, account: 'OTHER')
       dash = described_class.dashboard(202_402)
       expect(dash[:savings]).to eq(dbs: 100, bca: 1_000_000)
       expect(dash[:planned]).to eq(sgd: 150, idr: 1_000_000)
+    end
+
+    it 'keeps on_cc rows out of savings and expenses but in planned' do
+      add(date: 202_401, amount: 100, category: 'Salary')
+      add(date: 202_401, amount: -40, status: 'on_cc')
+      dashboard = described_class.dashboard(202_401)
+      expect(dashboard[:savings][:dbs]).to eq 100
+      expect(dashboard[:planned][:sgd]).to eq 60
+      expect(dashboard[:allocations].first[:expense]).to eq 0
     end
 
     it 'adds up this year\'s expenses per category, BCA converted at 12700 per row' do
@@ -49,7 +58,7 @@ RSpec.describe Wallets do
       add(date: 202_402, amount: -20, category: 'Daily')
       add(date: 202_402, amount: -25_400, category: 'Daily', account: 'BCA') # -2 SGD
       add(date: 202_402, amount: -19_050, category: 'Daily', account: 'BCA') # -1.5 truncates to -1
-      add(date: 202_402, amount: -99, category: 'Daily', done: false)        # not done yet
+      add(date: 202_402, amount: -99, category: 'Daily', status: 'planned') # not done yet
       add(date: 202_312, amount: -99, category: 'Daily')                     # last year
       add(date: 202_402, amount: -99, category: 'Salary')                    # not an expense category
       daily = described_class.dashboard(202_403)[:allocations].first
@@ -86,7 +95,7 @@ RSpec.describe Wallets do
   describe 'create, update and delete' do
     let(:input) do
       { 'date' => 202_401, 'name' => 'Lunch', 'category' => 'Daily', 'currency' => 'SGD',
-        'amount' => -5, 'done' => true, 'account' => 'DBS' }
+        'amount' => -5, 'status' => 'done', 'account' => 'DBS' }
     end
 
     it 'round-trips an entry' do
@@ -116,7 +125,7 @@ RSpec.describe Wallets do
     it 'copies the templates once and skips what exists' do
       expect(described_class.apply_template(202_401)).to eq(inserted: 2, skipped: 0)
       expect(described_class.apply_template(202_401)).to eq(inserted: 0, skipped: 2)
-      expect(DB[:wallets].where(done: false).count).to eq 2
+      expect(DB[:wallets].where(status: 'planned').count).to eq 2
     end
 
     it 'raises NotFound without templates and validates the month' do
