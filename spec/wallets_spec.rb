@@ -44,7 +44,7 @@ RSpec.describe Wallets do
     end
 
     it 'keeps on_cc rows out of savings and expenses but in planned' do
-      add(date: 202_401, amount: 100)
+      add(date: 202_401, amount: 100, category: 'Salary')
       add(date: 202_401, amount: -40, status: 'on_cc')
       dashboard = described_class.dashboard(202_401)
       expect(dashboard[:savings][:dbs]).to eq 100
