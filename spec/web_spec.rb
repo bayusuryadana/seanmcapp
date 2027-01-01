@@ -13,7 +13,7 @@ RSpec.describe Web do
   let(:token) { Auth.issue('secret-pass') }
   let(:wallet) do
     { 'date' => 202_401, 'name' => 'Lunch', 'category' => 'Daily', 'currency' => 'SGD',
-      'amount' => -5, 'done' => true, 'account' => 'DBS' }
+      'amount' => -5, 'status' => 'done', 'account' => 'DBS' }
   end
 
   def app = Web.app.tap { Web.opts[:stocks] = stocks }

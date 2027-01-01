@@ -8,7 +8,7 @@ module Wallets
   EXPENSE_CATEGORIES = ['Daily', 'Rent', 'Travel', 'Fashion', 'IT Stuff', 'Misc', 'Wellness', 'Funding'].freeze
   IDR_PER_SGD = 12_700
   CHART_MONTHS = 6
-  COLUMNS = %i[id date name category currency amount done account].freeze
+  COLUMNS = %i[id date name category currency amount status account].freeze
 
   module_function
 
@@ -46,8 +46,8 @@ module Wallets
     month!(month)
     total, inserted = DB.fetch(<<~SQL, month: month).first.values_at(:total, :inserted)
       WITH ins AS (
-        INSERT INTO wallets (date, name, category, currency, amount, done, account)
-        SELECT :month, t.name, t.category, t.currency, t.amount, false, t.account
+        INSERT INTO wallets (date, name, category, currency, amount, status, account)
+        SELECT :month, t.name, t.category, t.currency, t.amount, 'planned', t.account
         FROM wallet_templates t
         WHERE NOT EXISTS (
           SELECT 1 FROM wallets w
@@ -64,12 +64,12 @@ module Wallets
 
   def row(input) = input.slice(*(COLUMNS - [:id]).map(&:to_s)).transform_keys(&:to_sym)
 
-  # Per account: everything done so far (saved) and every entry up to `month` (planned).
+  # Per account: everything done so far (saved; on_cc does not count yet) and every entry up to `month` (planned).
   def totals(month)
     DB.fetch(<<~SQL, month: month).first
       SELECT
-        COALESCE(SUM(amount) FILTER (WHERE account = 'DBS' AND done), 0) AS dbs_saved,
-        COALESCE(SUM(amount) FILTER (WHERE account = 'BCA' AND done), 0) AS bca_saved,
+        COALESCE(SUM(amount) FILTER (WHERE account = 'DBS' AND status = 'done'), 0) AS dbs_saved,
+        COALESCE(SUM(amount) FILTER (WHERE account = 'BCA' AND status = 'done'), 0) AS bca_saved,
         COALESCE(SUM(amount) FILTER (WHERE account = 'DBS' AND date <= :month), 0) AS dbs_planned,
         COALESCE(SUM(amount) FILTER (WHERE account = 'BCA' AND date <= :month), 0) AS bca_planned
       FROM wallets
@@ -98,7 +98,7 @@ module Wallets
     spent = DB.fetch(<<~SQL, params)
       SELECT category, CAST(-SUM(CASE account WHEN 'DBS' THEN amount ELSE amount / :rate END) AS bigint) AS spent
       FROM wallets
-      WHERE done AND account IN ('DBS', 'BCA') AND date BETWEEN :from AND :to AND category IN :categories
+      WHERE status = 'done' AND account IN ('DBS', 'BCA') AND date BETWEEN :from AND :to AND category IN :categories
       GROUP BY category
     SQL
               .to_hash(:category, :spent)

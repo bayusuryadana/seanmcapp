@@ -6,13 +6,13 @@ CREATE TABLE IF NOT EXISTS wallets (
   category varchar NOT NULL,
   currency varchar NOT NULL,
   amount   integer NOT NULL,
-  done     boolean NOT NULL,
+  status   varchar NOT NULL DEFAULT 'planned' CHECK (status IN ('planned', 'on_cc', 'done')), -- on_cc: charged to the card, not deducted yet
   account  varchar NOT NULL
 );
 -- The dashboard filters by month (detail, year to date) and sums per account up to a month (balance, planned).
 -- On production run them once with CREATE INDEX CONCURRENTLY to avoid blocking writes.
 CREATE INDEX IF NOT EXISTS wallets_date_idx ON wallets (date);
-CREATE INDEX IF NOT EXISTS wallets_account_date_idx ON wallets (account, date) INCLUDE (amount, done);
+CREATE INDEX IF NOT EXISTS wallets_account_date_idx ON wallets (account, date) INCLUDE (amount, status);
 
 CREATE TABLE IF NOT EXISTS allocations (
   category varchar PRIMARY KEY,

@@ -151,14 +151,17 @@ components:
 
     WalletInput:
       type: object
-      required: [date, name, category, currency, amount, done, account]
+      required: [date, name, category, currency, amount, status, account]
       properties:
         date: { type: integer, minimum: 100000, maximum: 999999, description: YYYYMM }
         name: { type: string, minLength: 1 }
         category: { type: string, minLength: 1 }
         currency: { type: string, minLength: 1 }
         amount: { type: integer }
-        done: { type: boolean }
+        status:
+          type: string
+          enum: [planned, on_cc, done]
+          description: on_cc is charged to the credit card but not deducted yet (display only, not in savings)
         account: { type: string }
     Wallet:
       allOf:

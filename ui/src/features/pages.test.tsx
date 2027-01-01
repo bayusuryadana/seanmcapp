@@ -18,8 +18,8 @@ const dashboard = {
   chart: { balance: [{ date: 202601, sum: 1000 }, { date: 202602, sum: 2000 }] },
   allocations: [{ name: 'Rent', expense: 50, alloc: 100 }, { name: 'Misc', expense: 10, alloc: 0 }],
   detail: [
-    { id: 1, date: 202601, name: 'Lunch', category: 'Daily', currency: 'SGD', account: 'DBS', amount: -5, done: true },
-    { id: 2, date: 202601, name: 'Gojek', category: 'Daily', currency: 'IDR', account: 'BCA', amount: -9000, done: false },
+    { id: 1, date: 202601, name: 'Lunch', category: 'Daily', currency: 'SGD', account: 'DBS', amount: -5, status: 'done' },
+    { id: 2, date: 202601, name: 'Gojek', category: 'Daily', currency: 'IDR', account: 'BCA', amount: -9000, status: 'on_cc' },
   ],
 }
 
